@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:developer' as developer;
+
+import '../../../data/repositories/announcement_repository.dart';
+import '../../../domain/entities/announcement.dart';
 
 class AnnouncementsScreen extends StatefulWidget {
   const AnnouncementsScreen({super.key});
@@ -15,8 +17,7 @@ class AnnouncementsScreen extends StatefulWidget {
 }
 
 class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
-  final _dio = Dio();
-  final _secureStorage = const FlutterSecureStorage();
+  late final AnnouncementRepository _announcementRepository;
   
   List<Announcement> _announcements = [];
   bool _isLoading = true;
@@ -31,6 +32,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     // Inicializar datos de localización para formateo de fechas en español
     initializeDateFormatting('es', null);
     
+    // Initialize repository
+    _announcementRepository = AnnouncementRepository();
+    
     // Fetch announcements from API
     _fetchAnnouncements();
   }
@@ -42,43 +46,10 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     });
     
     try {
-      developer.log('Fetching announcements from API', name: 'AnnouncementsScreen');
+      developer.log('Fetching announcements using repository', name: 'AnnouncementsScreen');
       
-      // Get the authentication token from secure storage
-      final token = await _secureStorage.read(key: 'auth_token');
-      
-      if (token == null) {
-        throw Exception('No authentication token found');
-      }
-      
-      developer.log('Retrieved auth token for API call', name: 'AnnouncementsScreen');
-      
-      // Make the API call with the token as Bearer token
-      final response = await _dio.get(
-        'https://api-cantera-connect.canteradigital.io/api/Announcement/paginated?page=1&page_size=2',
-        options: Options(
-          headers: {
-            'Authorization': 'Bearer $token',
-          },
-          contentType: Headers.jsonContentType,
-          responseType: ResponseType.json,
-        ),
-      );
-      
-      developer.log('Announcements API response status: ${response.statusCode}', name: 'AnnouncementsScreen');
-      developer.log('Announcements API response data: ${response.data}', name: 'AnnouncementsScreen');
-      
-      // Parse the response data
-      final data = response.data;
-      final items = data['data'] as List<dynamic>;
-      
-      final announcements = items.map((item) => Announcement(
-        id: item['id'].toString(),
-        title: item['title'] as String,
-        content: item['content'] as String,
-        publishDate: DateTime.parse(item['createdAt'] as String),
-        imageUrl: item['imageUrl'] as String?,
-      )).toList();
+      // Use the repository to fetch announcements
+      final announcements = await _announcementRepository.getAnnouncements();
       
       setState(() {
         _announcements = announcements;
@@ -1040,44 +1011,4 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   }
 }
 
-// Model class for Announcement
-class Announcement {
-  final String id;
-  final String title;
-  final String content;
-  final DateTime publishDate;
-  final String? imageUrl;
-  
-  Announcement({
-    required this.id,
-    required this.title,
-    required this.content,
-    required this.publishDate,
-    this.imageUrl,
-  });
-  
-  Announcement copy() {
-    return Announcement(
-      id: id,
-      title: title,
-      content: content,
-      publishDate: publishDate,
-      imageUrl: imageUrl,
-    );
-  }
-  
-  Announcement copyWith({
-    String? title,
-    String? content,
-    DateTime? publishDate,
-    String? imageUrl,
-  }) {
-    return Announcement(
-      id: id,
-      title: title ?? this.title,
-      content: content ?? this.content,
-      publishDate: publishDate ?? this.publishDate,
-      imageUrl: imageUrl,
-    );
-  }
-}
+// Announcement class is now imported from domain/entities/announcement.dart
