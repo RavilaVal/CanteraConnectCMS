@@ -3,6 +3,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'dart:developer' as developer;
 
 class AnnouncementsScreen extends StatefulWidget {
   const AnnouncementsScreen({super.key});
@@ -12,40 +15,102 @@ class AnnouncementsScreen extends StatefulWidget {
 }
 
 class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
+  final _dio = Dio();
+  final _secureStorage = const FlutterSecureStorage();
+  
+  List<Announcement> _announcements = [];
+  bool _isLoading = true;
+  String? _errorMessage;
+  
+  Announcement? _selectedAnnouncement;
+  Announcement? _editingAnnouncement;
+  
   @override
   void initState() {
     super.initState();
     // Inicializar datos de localización para formateo de fechas en español
     initializeDateFormatting('es', null);
+    
+    // Fetch announcements from API
+    _fetchAnnouncements();
   }
   
-  // Mock data for announcements - in a real app this would come from a repository
-  final List<Announcement> _announcements = [
-    Announcement(
-      id: '1',
-      title: 'Actualización de políticas de seguridad',
-      content: 'Se han actualizado las políticas de seguridad de la empresa. Por favor, revise los nuevos protocolos en la sección de documentos.',
-      publishDate: DateTime.now().subtract(const Duration(days: 2)),
-      imageUrl: null,
-    ),
-    Announcement(
-      id: '2',
-      title: 'Próximo evento de integración',
-      content: 'Nos complace anunciar nuestro próximo evento de integración que se llevará a cabo el 15 de junio. Habrá actividades recreativas, comida y música. ¡No faltes!',
-      publishDate: DateTime.now().subtract(const Duration(days: 5)),
-      imageUrl: 'https://cdni.iconscout.com/illustration/premium/thumb/event-management-illustration-download-in-svg-png-gif-file-formats--service-entertainment-catering-organize-celebrity-ceremony-pack-people-illustrations-4620527.png',
-    ),
-    Announcement(
-      id: '3',
-      title: 'Mantenimiento programado del sistema',
-      content: 'El sistema estará en mantenimiento el próximo domingo de 2:00 AM a 5:00 AM. Durante este período, la aplicación móvil no estará disponible.',
-      publishDate: DateTime.now().subtract(const Duration(days: 7)),
-      imageUrl: null,
-    ),
-  ];
-
-  Announcement? _selectedAnnouncement;
-  Announcement? _editingAnnouncement;
+  Future<void> _fetchAnnouncements() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    
+    try {
+      developer.log('Fetching announcements from API', name: 'AnnouncementsScreen');
+      
+      // Get the authentication token from secure storage
+      final token = await _secureStorage.read(key: 'auth_token');
+      
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+      
+      developer.log('Retrieved auth token for API call', name: 'AnnouncementsScreen');
+      
+      // Make the API call with the token as Bearer token
+      final response = await _dio.get(
+        'https://api-cantera-connect.canteradigital.io/api/Announcement/paginated?page=1&page_size=2',
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+          },
+          contentType: Headers.jsonContentType,
+          responseType: ResponseType.json,
+        ),
+      );
+      
+      developer.log('Announcements API response status: ${response.statusCode}', name: 'AnnouncementsScreen');
+      developer.log('Announcements API response data: ${response.data}', name: 'AnnouncementsScreen');
+      
+      // Parse the response data
+      final data = response.data;
+      final items = data['data'] as List<dynamic>;
+      
+      final announcements = items.map((item) => Announcement(
+        id: item['id'].toString(),
+        title: item['title'] as String,
+        content: item['content'] as String,
+        publishDate: DateTime.parse(item['createdAt'] as String),
+        imageUrl: item['imageUrl'] as String?,
+      )).toList();
+      
+      setState(() {
+        _announcements = announcements;
+        _isLoading = false;
+      });
+      
+      developer.log('Successfully loaded ${announcements.length} announcements', name: 'AnnouncementsScreen');
+    } catch (e) {
+      developer.log('Error fetching announcements: ${e.toString()}', name: 'AnnouncementsScreen', error: e);
+      
+      String errorMsg = 'Error al cargar los anuncios';
+      
+      // Handle specific DioException cases
+      if (e is DioException) {
+        if (e.response != null) {
+          errorMsg = 'Error ${e.response?.statusCode}: ${e.response?.statusMessage ?? "Desconocido"}';
+          developer.log('Server error response: ${e.response?.data}', name: 'AnnouncementsScreen');
+        } else if (e.type == DioExceptionType.connectionTimeout) {
+          errorMsg = 'Tiempo de conexión agotado';
+        } else if (e.type == DioExceptionType.receiveTimeout) {
+          errorMsg = 'Tiempo de respuesta agotado';
+        } else if (e.type == DioExceptionType.connectionError) {
+          errorMsg = 'Error de conexión. Verifica tu internet';
+        }
+      }
+      
+      setState(() {
+        _errorMessage = errorMsg;
+        _isLoading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -71,9 +136,13 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                     
                     // Announcements list
                     Expanded(
-                      child: _announcements.isEmpty
-                          ? _buildEmptyState(context)
-                          : _buildAnnouncementsList(context),
+                      child: _isLoading
+                          ? _buildLoadingState(context)
+                          : _errorMessage != null
+                              ? _buildErrorState(context)
+                              : _announcements.isEmpty
+                                  ? _buildEmptyState(context)
+                                  : _buildAnnouncementsList(context),
                     ),
                   ],
                 ),
@@ -285,6 +354,59 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     );
   }
 
+  Widget _buildLoadingState(BuildContext context) {
+    return const Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CircularProgressIndicator(),
+          SizedBox(height: 16),
+          Text('Cargando anuncios...'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorState(BuildContext context) {
+    final theme = Theme.of(context);
+    
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.error_outline,
+            size: 80,
+            color: theme.colorScheme.error.withOpacity(0.7),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Error al cargar los anuncios',
+            style: theme.textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _errorMessage ?? 'Ocurrió un error inesperado',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: theme.colorScheme.onSurface.withOpacity(0.6),
+            ),
+          ),
+          const SizedBox(height: 24),
+          ElevatedButton.icon(
+            onPressed: _fetchAnnouncements,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Reintentar'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: theme.colorScheme.primary,
+              foregroundColor: theme.colorScheme.onPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildEmptyState(BuildContext context) {
     final theme = Theme.of(context);
     
@@ -294,37 +416,40 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
         children: [
           Icon(
             Icons.announcement_outlined,
-            size: 64,
+            size: 80,
             color: theme.colorScheme.primary.withOpacity(0.5),
           ),
           const SizedBox(height: 16),
           Text(
-            'No hay anuncios publicados',
-            style: theme.textTheme.titleLarge,
+            'No hay anuncios disponibles',
+            style: theme.textTheme.headlineSmall,
           ),
           const SizedBox(height: 8),
           Text(
             'Crea un nuevo anuncio para comenzar',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.textTheme.bodyMedium?.color?.withOpacity(0.7),
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: theme.colorScheme.onSurface.withOpacity(0.6),
             ),
           ),
           const SizedBox(height: 24),
           ElevatedButton.icon(
             onPressed: () {
-              setState(() {
-                _editingAnnouncement = Announcement(
-                  id: DateTime.now().millisecondsSinceEpoch.toString(),
-                  title: '',
-                  content: '',
-                  publishDate: DateTime.now(),
-                  imageUrl: null,
-                );
-              });
+              _editingAnnouncement = Announcement(
+                id: DateTime.now().millisecondsSinceEpoch.toString(),
+                title: '',
+                content: '',
+                publishDate: DateTime.now(),
+                imageUrl: null,
+              );
+              
               _showAnnouncementFormDialog(context, isCreating: true);
             },
             icon: const Icon(Icons.add),
             label: const Text('Crear Anuncio'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: theme.colorScheme.primary,
+              foregroundColor: theme.colorScheme.onPrimary,
+            ),
           ),
         ],
       ),
