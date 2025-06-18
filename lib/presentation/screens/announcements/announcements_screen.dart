@@ -891,16 +891,20 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                         ),
                       );
                     } else {
-                      // Update existing announcement (not implemented in API yet)
-                      // For now, just update locally
-                      setState(() {
-                        if (_editingAnnouncement != null) {
-                          final updatedAnnouncement = _editingAnnouncement!.copyWith(
-                            title: title,
-                            content: content,
-                          );
-                          
-                          // Update existing announcement
+                      // Update existing announcement using the repository
+                      if (_editingAnnouncement != null) {
+                        developer.log('Updating announcement with ID: ${_editingAnnouncement!.id}', name: 'AnnouncementsScreen');
+                        
+                        final updatedAnnouncement = await _announcementRepository.updateAnnouncement(
+                          id: _editingAnnouncement!.id,
+                          title: title,
+                          content: content,
+                        );
+                        
+                        developer.log('Successfully updated announcement with ID: ${updatedAnnouncement.id}', name: 'AnnouncementsScreen');
+                        
+                        setState(() {
+                          // Update existing announcement in the list
                           final index = _announcements.indexWhere((a) => a.id == updatedAnnouncement.id);
                           if (index >= 0) {
                             _announcements[index] = updatedAnnouncement;
@@ -912,18 +916,18 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                           }
                           
                           _editingAnnouncement = null;
-                        }
-                      });
-                      
-                      // Close the dialog and show success message
-                      Navigator.pop(dialogContext);
-                      
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: const Text('Anuncio actualizado con éxito'),
-                          backgroundColor: theme.colorScheme.primary,
-                        ),
-                      );
+                        });
+                        
+                        // Close the dialog and show success message
+                        Navigator.pop(dialogContext);
+                        
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: const Text('Anuncio actualizado con éxito'),
+                            backgroundColor: theme.colorScheme.primary,
+                          ),
+                        );
+                      }
                     }
                   } catch (e) {
                     developer.log('Error saving announcement: ${e.toString()}', name: 'AnnouncementsScreen', error: e);

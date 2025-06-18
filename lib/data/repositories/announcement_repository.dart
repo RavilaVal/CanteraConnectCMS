@@ -117,4 +117,63 @@ class AnnouncementRepository {
       rethrow; // Rethrow to let the caller handle the error
     }
   }
+  
+  /// Updates an existing announcement with the given ID
+  /// 
+  /// Makes a PUT request to the API with the announcement data
+  Future<Announcement> updateAnnouncement({required String id, required String title, required String content}) async {
+    try {
+      developer.log('Updating announcement with ID: $id', name: 'AnnouncementRepository');
+      
+      // Get the authentication token from secure storage
+      final token = await _secureStorage.read(key: 'auth_token');
+      
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+      
+      developer.log('Retrieved auth token for API call', name: 'AnnouncementRepository');
+      developer.log('Updating announcement with ID: $id, title: $title', name: 'AnnouncementRepository');
+      
+      // Prepare the request body
+      final requestBody = {
+        'title': title,
+        'content': content,
+      };
+      
+      // Make the API call with the token as Bearer token
+      final response = await _dio.put(
+        'https://api-cantera-connect.canteradigital.io/api/Announcement/$id',
+        data: requestBody,
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+          },
+          contentType: Headers.jsonContentType,
+          responseType: ResponseType.json,
+        ),
+      );
+      
+      developer.log('Update announcement API response status: ${response.statusCode}', name: 'AnnouncementRepository');
+      developer.log('Update announcement API response data: ${response.data}', name: 'AnnouncementRepository');
+      
+      // Parse the response data
+      final data = response.data;
+      
+      // Create and return the updated announcement object
+      final announcement = Announcement(
+        id: data['id'].toString(),
+        title: data['title'] as String,
+        content: data['content'] as String,
+        publishDate: DateTime.parse(data['updatedAt'] ?? data['createdAt'] as String),
+        imageUrl: data['imageUrl'] as String?,
+      );
+      
+      developer.log('Successfully updated announcement with ID: ${announcement.id}', name: 'AnnouncementRepository');
+      return announcement;
+    } catch (e) {
+      developer.log('Error updating announcement with ID $id: ${e.toString()}', name: 'AnnouncementRepository', error: e);
+      rethrow; // Rethrow to let the caller handle the error
+    }
+  }
 }
