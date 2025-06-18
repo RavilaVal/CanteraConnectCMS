@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:developer' as developer;
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -18,6 +19,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _obscurePassword = true;
   bool _isLoading = false;
   final _dio = Dio();
+  final _secureStorage = const FlutterSecureStorage();
 
   @override
   void dispose() {
@@ -62,9 +64,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         
         developer.log('Authentication successful. Token expires in: $expiresIn', name: 'LoginScreen');
         
-        // Here you would typically store the token in secure storage
-        // For example, using flutter_secure_storage package
-        // await _secureStorage.write(key: 'auth_token', value: token);
+        // Store the token and expiration in secure storage
+        await _secureStorage.write(key: 'auth_token', value: token);
+        await _secureStorage.write(key: 'token_expires_in', value: expiresIn.toString());
+        await _secureStorage.write(key: 'token_timestamp', value: DateTime.now().millisecondsSinceEpoch.toString());
+        
+        developer.log('Token stored securely', name: 'LoginScreen');
         
         if (mounted) {
           setState(() {
