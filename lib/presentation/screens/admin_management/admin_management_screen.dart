@@ -1,0 +1,1265 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+
+class AdminManagementScreen extends StatefulWidget {
+  const AdminManagementScreen({super.key});
+
+  @override
+  State<AdminManagementScreen> createState() => _AdminManagementScreenState();
+}
+
+// Modelo de datos para los administradores
+class Administrator {
+  final String id;
+  final String firstName;
+  final String lastName;
+  final String email;
+  final String role;
+  final DateTime creationDate;
+  final DateTime? lastLogin;
+  final bool isActive;
+
+  Administrator({
+    required this.id,
+    required this.firstName,
+    required this.lastName,
+    required this.email,
+    required this.role,
+    required this.creationDate,
+    this.lastLogin,
+    required this.isActive,
+  });
+
+  String get fullName => '$firstName $lastName';
+}
+
+class _AdminManagementScreenState extends State<AdminManagementScreen> {
+  // Estado para la búsqueda y filtros
+  final TextEditingController _searchController = TextEditingController();
+  String _selectedRoleFilter = 'Todos';
+  String _selectedStatusFilter = 'Todos';
+  
+  // Datos de paginación
+  int _currentPage = 1;
+  final int _itemsPerPage = 10;
+  
+  // Datos de ejemplo para la tabla
+  late List<Administrator> _administrators;
+  List<Administrator> _filteredAdministrators = [];
+  
+  @override
+  void initState() {
+    super.initState();
+    // Generar datos de ejemplo
+    _generateSampleData();
+    _applyFilters();
+  }
+  
+  void _generateSampleData() {
+    final roles = [
+      'Super Administrador', 
+      'Editor de Contenidos', 
+      'Analista'
+    ];
+    
+    _administrators = List.generate(15, (index) {
+      final now = DateTime.now();
+      final daysAgo = index * 5 % 90; // Distribuir fechas a lo largo de 3 meses
+      
+      return Administrator(
+        id: 'A${1000 + index}',
+        firstName: 'Admin${index + 1}',
+        lastName: 'Apellido${index + 1}',
+        email: 'admin${index + 1}@empresa.com',
+        role: roles[index % roles.length],
+        creationDate: now.subtract(Duration(days: daysAgo + 30)),
+        lastLogin: index % 3 == 0 ? null : now.subtract(Duration(days: index % 15)),
+        isActive: index % 5 != 0, // Algunos inactivos para demostración
+      );
+    });
+  }
+  
+  void _applyFilters() {
+    setState(() {
+      _filteredAdministrators = _administrators.where((admin) {
+        // Filtro de búsqueda por texto
+        final searchMatch = _searchController.text.isEmpty ||
+            admin.fullName.toLowerCase().contains(_searchController.text.toLowerCase()) ||
+            admin.email.toLowerCase().contains(_searchController.text.toLowerCase());
+        
+        // Filtro por rol
+        final roleMatch = _selectedRoleFilter == 'Todos' ||
+            admin.role == _selectedRoleFilter;
+        
+        // Filtro por estado
+        final statusMatch = _selectedStatusFilter == 'Todos' ||
+            (_selectedStatusFilter == 'Activo' && admin.isActive) ||
+            (_selectedStatusFilter == 'Inactivo' && !admin.isActive);
+        
+        return searchMatch && roleMatch && statusMatch;
+      }).toList();
+    });
+  }
+  
+  // Opciones para filtros
+  final List<String> _roleOptions = [
+    'Todos',
+    'Super Administrador',
+    'Editor de Contenidos',
+    'Analista',
+  ];
+  
+  final List<String> _statusOptions = [
+    'Todos',
+    'Activo',
+    'Inactivo',
+  ];
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+  
+  // Obtener los administradores para la página actual
+  List<Administrator> get _paginatedAdministrators {
+    final startIndex = (_currentPage - 1) * _itemsPerPage;
+    final endIndex = startIndex + _itemsPerPage;
+    
+    if (startIndex >= _filteredAdministrators.length) {
+      return [];
+    }
+    
+    return _filteredAdministrators.sublist(
+      startIndex, 
+      endIndex > _filteredAdministrators.length ? _filteredAdministrators.length : endIndex
+    );
+  }
+  
+  // Número total de páginas
+  int get _totalPages => (_filteredAdministrators.length / _itemsPerPage).ceil();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    
+    return Scaffold(
+      body: Row(
+        children: [
+          // Sidebar navigation
+          _buildSidebar(context),
+          
+          // Main content area
+          Expanded(
+            child: Container(
+              color: theme.scaffoldBackgroundColor,
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Gestión de Administradores del Sistema',
+                      style: theme.textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: 24),
+                    
+                    // Toolbar con búsqueda y filtros
+                    _buildToolbar(context),
+                    const SizedBox(height: 16),
+                    
+                    // Tabla de administradores
+                    Expanded(
+                      child: _buildAdministratorsTable(context),
+                    ),
+                    
+                    // Paginación
+                    if (_totalPages > 1)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 16.0),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.chevron_left),
+                              onPressed: _currentPage > 1
+                                  ? () => setState(() => _currentPage--)
+                                  : null,
+                            ),
+                            const SizedBox(width: 8),
+                            ..._buildPageNumbers(),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              icon: const Icon(Icons.chevron_right),
+                              onPressed: _currentPage < _totalPages
+                                  ? () => setState(() => _currentPage++)
+                                  : null,
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildSidebar(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    
+    return Container(
+      width: 280,
+      color: colorScheme.primary,
+      child: Column(
+        children: [
+          // App logo/title
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            alignment: Alignment.center,
+            child: Text(
+              'CanteraConnect',
+              style: GoogleFonts.montserrat(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onPrimary,
+              ),
+            ),
+          ),
+          
+          const Divider(color: Colors.white24, height: 1),
+          
+          // Navigation items
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                _buildNavItem(
+                  context, 
+                  'Dashboard', 
+                  Icons.dashboard_rounded,
+                  onTap: () {
+                    context.go('/dashboard');
+                  },
+                ),
+                _buildNavItem(
+                  context, 
+                  'Análisis de Estados de Ánimo', 
+                  Icons.analytics_rounded,
+                  onTap: () {
+                    context.go('/mood-analysis');
+                  },
+                ),
+                _buildNavItem(
+                  context, 
+                  'Gestión de Trabajadores', 
+                  Icons.people_alt_rounded,
+                  onTap: () {
+                    context.go('/worker-management');
+                  },
+                ),
+                _buildNavItem(
+                  context, 
+                  'Tablón de Anuncios', 
+                  Icons.announcement_rounded,
+                  onTap: () {
+                    context.go('/announcements');
+                  },
+                ),
+                _buildNavItem(
+                  context, 
+                  'Gestión de Administradores', 
+                  Icons.admin_panel_settings_rounded,
+                  isSelected: true,
+                  onTap: () {
+                    // Ya estamos en esta pantalla
+                  },
+                ),
+                _buildNavItem(
+                  context, 
+                  'Configuración', 
+                  Icons.settings_rounded,
+                  onTap: () {},
+                ),
+              ],
+            ),
+          ),
+          
+          // User profile section
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: colorScheme.primaryContainer.withOpacity(0.3),
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: colorScheme.secondaryContainer,
+                  child: Icon(
+                    Icons.person,
+                    color: colorScheme.onSecondaryContainer,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Admin Principal',
+                        style: TextStyle(
+                          color: colorScheme.onPrimary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        'Super Administrador',
+                        style: TextStyle(
+                          color: colorScheme.onPrimary.withOpacity(0.7),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.logout_rounded, size: 20),
+                  color: colorScheme.onPrimary,
+                  onPressed: () {
+                    // Cerrar sesión y volver a la pantalla de login
+                    context.go('/login');
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildNavItem(
+    BuildContext context, 
+    String title, 
+    IconData icon, 
+    {bool isSelected = false, 
+    required VoidCallback onTap}
+  ) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    
+    return Material(
+      color: isSelected 
+          ? colorScheme.primaryContainer.withOpacity(0.3)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16.0,
+            vertical: 12.0,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                color: isSelected 
+                    ? colorScheme.onPrimary
+                    : colorScheme.onPrimary.withOpacity(0.7),
+                size: 22,
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: isSelected 
+                        ? colorScheme.onPrimary
+                        : colorScheme.onPrimary.withOpacity(0.7),
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+              ),
+              if (isSelected)
+                Container(
+                  width: 4,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: colorScheme.onPrimary,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+  
+  // Construir la barra de herramientas con búsqueda y filtros
+  Widget _buildToolbar(BuildContext context) {
+    final theme = Theme.of(context);
+    
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(8),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 5,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              // Botón para añadir nuevo administrador
+              ElevatedButton.icon(
+                onPressed: () => _showAddAdminModal(context),
+                icon: const Icon(Icons.add),
+                label: const Text('Añadir Nuevo Administrador'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: theme.colorScheme.primary,
+                  foregroundColor: theme.colorScheme.onPrimary,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                ),
+              ),
+              const SizedBox(width: 16),
+              
+              // Campo de búsqueda
+              Expanded(
+                child: TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    hintText: 'Buscar por nombre o correo...',
+                    prefixIcon: const Icon(Icons.search),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide.none,
+                    ),
+                    filled: true,
+                    fillColor: theme.colorScheme.surfaceVariant.withOpacity(0.5),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                  ),
+                  onChanged: (value) => _applyFilters(),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          
+          // Filtros
+          Row(
+            children: [
+              // Filtro por rol
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  value: _selectedRoleFilter,
+                  decoration: InputDecoration(
+                    labelText: 'Filtrar por Rol',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  ),
+                  items: _roleOptions.map((role) => DropdownMenuItem(
+                    value: role,
+                    child: Text(role),
+                  )).toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() {
+                        _selectedRoleFilter = value;
+                        _applyFilters();
+                      });
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 16),
+              
+              // Filtro por estado
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  value: _selectedStatusFilter,
+                  decoration: InputDecoration(
+                    labelText: 'Filtrar por Estado',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  ),
+                  items: _statusOptions.map((status) => DropdownMenuItem(
+                    value: status,
+                    child: Text(status),
+                  )).toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() {
+                        _selectedStatusFilter = value;
+                        _applyFilters();
+                      });
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+  
+  // Construir la tabla de administradores
+  Widget _buildAdministratorsTable(BuildContext context) {
+    final theme = Theme.of(context);
+    final dateFormat = DateFormat('dd/MM/yyyy');
+    
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(8),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 5,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Encabezado de la tabla
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceVariant,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(8),
+                topRight: Radius.circular(8),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(flex: 3, child: Text('Nombre', style: theme.textTheme.titleSmall)),
+                Expanded(flex: 3, child: Text('Correo Electrónico', style: theme.textTheme.titleSmall)),
+                Expanded(flex: 2, child: Text('Rol', style: theme.textTheme.titleSmall)),
+                Expanded(flex: 2, child: Text('Fecha Creación', style: theme.textTheme.titleSmall)),
+                Expanded(flex: 1, child: Text('Estado', style: theme.textTheme.titleSmall)),
+                Expanded(flex: 2, child: Text('Acciones', style: theme.textTheme.titleSmall)),
+              ],
+            ),
+          ),
+          
+          // Contenido de la tabla
+          Expanded(
+            child: _paginatedAdministrators.isEmpty
+                ? Center(
+                    child: Text(
+                      'No se encontraron administradores',
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: _paginatedAdministrators.length,
+                    separatorBuilder: (context, index) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final admin = _paginatedAdministrators[index];
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        child: Row(
+                          children: [
+                            // Nombre
+                            Expanded(
+                              flex: 3,
+                              child: Text(
+                                admin.fullName,
+                                style: theme.textTheme.bodyLarge,
+                              ),
+                            ),
+                            
+                            // Correo
+                            Expanded(
+                              flex: 3,
+                              child: Text(
+                                admin.email,
+                                style: theme.textTheme.bodyMedium,
+                              ),
+                            ),
+                            
+                            // Rol
+                            Expanded(
+                              flex: 2,
+                              child: Text(
+                                admin.role,
+                                style: theme.textTheme.bodyMedium,
+                              ),
+                            ),
+                            
+                            // Fecha de creación
+                            Expanded(
+                              flex: 2,
+                              child: Text(
+                                dateFormat.format(admin.creationDate),
+                                style: theme.textTheme.bodyMedium,
+                              ),
+                            ),
+                            
+                            // Estado
+                            Expanded(
+                              flex: 1,
+                              child: _buildStatusBadge(admin.isActive),
+                            ),
+                            
+                            // Acciones
+                            Expanded(
+                              flex: 2,
+                              child: _buildActionButtons(context, admin),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  // Construir los números de página para la paginación
+  List<Widget> _buildPageNumbers() {
+    final List<Widget> pageWidgets = [];
+    
+    // Determinar el rango de páginas a mostrar
+    int startPage = _currentPage - 2;
+    int endPage = _currentPage + 2;
+    
+    if (startPage < 1) {
+      startPage = 1;
+      endPage = startPage + 4;
+    }
+    
+    if (endPage > _totalPages) {
+      endPage = _totalPages;
+      startPage = endPage - 4;
+      if (startPage < 1) startPage = 1;
+    }
+    
+    // Añadir los números de página
+    for (int i = startPage; i <= endPage; i++) {
+      pageWidgets.add(
+        InkWell(
+          onTap: () => setState(() => _currentPage = i),
+          child: Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: i == _currentPage
+                  ? Theme.of(context).colorScheme.primary
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Text(
+              '$i',
+              style: TextStyle(
+                color: i == _currentPage
+                    ? Theme.of(context).colorScheme.onPrimary
+                    : Theme.of(context).colorScheme.onSurface,
+                fontWeight: i == _currentPage ? FontWeight.bold : FontWeight.normal,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    
+    return pageWidgets;
+  }
+  
+  // Construir el indicador de estado (activo/inactivo)
+  Widget _buildStatusBadge(bool isActive) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: isActive ? Colors.green.withOpacity(0.2) : Colors.red.withOpacity(0.2),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        isActive ? 'Activo' : 'Inactivo',
+        style: TextStyle(
+          fontSize: 12,
+          color: isActive ? Colors.green.shade800 : Colors.red.shade800,
+          fontWeight: FontWeight.bold,
+        ),
+        textAlign: TextAlign.center,
+      ),
+    );
+  }
+  
+  // Construir los botones de acción para cada fila
+  Widget _buildActionButtons(BuildContext context, Administrator admin) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        // Botón de editar
+        IconButton(
+          icon: const Icon(Icons.edit_outlined, size: 20),
+          tooltip: 'Editar Administrador',
+          onPressed: () => _showEditAdminModal(context, admin),
+          color: Theme.of(context).colorScheme.primary,
+        ),
+        
+        // Botón de activar/desactivar
+        IconButton(
+          icon: Icon(
+            admin.isActive ? Icons.toggle_on_outlined : Icons.toggle_off_outlined,
+            size: 20,
+          ),
+          tooltip: admin.isActive ? 'Desactivar Cuenta' : 'Activar Cuenta',
+          onPressed: () => _showToggleStatusModal(context, admin),
+          color: admin.isActive ? Colors.green : Colors.grey,
+        ),
+        
+        // Botón de eliminar
+        IconButton(
+          icon: const Icon(Icons.delete_outline, size: 20),
+          tooltip: 'Eliminar Administrador',
+          onPressed: () => _showDeleteAdminModal(context, admin),
+          color: Colors.red,
+        ),
+        
+        // Botón de cambiar contraseña
+        IconButton(
+          icon: const Icon(Icons.key_outlined, size: 20),
+          tooltip: 'Cambiar Contraseña',
+          onPressed: () => _showResetPasswordModal(context, admin),
+          color: Theme.of(context).colorScheme.secondary,
+        ),
+      ],
+    );
+  }
+  
+  // Modal para añadir nuevo administrador
+  void _showAddAdminModal(BuildContext context) {
+    final formKey = GlobalKey<FormState>();
+    final firstNameController = TextEditingController();
+    final lastNameController = TextEditingController();
+    final emailController = TextEditingController();
+    String selectedRole = _roleOptions[1]; // Default: primer rol después de 'Todos'
+    bool generatePassword = true;
+    final passwordController = TextEditingController();
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Añadir Nuevo Administrador'),
+        content: SizedBox(
+          width: 500,
+          child: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Nombre
+                  TextFormField(
+                    controller: firstNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre',
+                      hintText: 'Ingrese el nombre',
+                    ),
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Por favor ingrese el nombre';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Apellido
+                  TextFormField(
+                    controller: lastNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Apellido',
+                      hintText: 'Ingrese el apellido',
+                    ),
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Por favor ingrese el apellido';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Correo electrónico
+                  TextFormField(
+                    controller: emailController,
+                    decoration: const InputDecoration(
+                      labelText: 'Correo Electrónico',
+                      hintText: 'ejemplo@empresa.com',
+                    ),
+                    keyboardType: TextInputType.emailAddress,
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Por favor ingrese el correo electrónico';
+                      }
+                      if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
+                        return 'Por favor ingrese un correo electrónico válido';
+                      }
+                      // Verificar si el correo ya existe
+                      if (_administrators.any((admin) => admin.email.toLowerCase() == value.toLowerCase())) {
+                        return 'Este correo electrónico ya está registrado';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Selector de rol
+                  DropdownButtonFormField<String>(
+                    value: selectedRole,
+                    decoration: const InputDecoration(
+                      labelText: 'Rol',
+                    ),
+                    items: _roleOptions.where((role) => role != 'Todos').map((role) => DropdownMenuItem(
+                      value: role,
+                      child: Text(role),
+                    )).toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        selectedRole = value;
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 24),
+                  
+                  // Opciones de contraseña
+                  const Text(
+                    'Configuración de Contraseña',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  
+                  // Opción para generar contraseña automáticamente
+                  RadioListTile<bool>(
+                    title: const Text('Generar contraseña y enviar por correo'),
+                    value: true,
+                    groupValue: generatePassword,
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() {
+                          generatePassword = value;
+                        });
+                      }
+                    },
+                  ),
+                  
+                  // Opción para establecer contraseña manualmente
+                  RadioListTile<bool>(
+                    title: const Text('Establecer contraseña manualmente'),
+                    value: false,
+                    groupValue: generatePassword,
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() {
+                          generatePassword = value;
+                        });
+                      }
+                    },
+                  ),
+                  
+                  // Campo de contraseña manual (solo visible si se selecciona la opción manual)
+                  if (!generatePassword)
+                    TextFormField(
+                      controller: passwordController,
+                      decoration: const InputDecoration(
+                        labelText: 'Contraseña',
+                        hintText: 'Ingrese la contraseña',
+                      ),
+                      obscureText: true,
+                      validator: (value) {
+                        if (!generatePassword && (value == null || value.isEmpty)) {
+                          return 'Por favor ingrese una contraseña';
+                        }
+                        if (!generatePassword && value!.length < 8) {
+                          return 'La contraseña debe tener al menos 8 caracteres';
+                        }
+                        return null;
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                // Aquí se implementaría la lógica para crear el administrador
+                // Por ahora solo cerramos el diálogo
+                Navigator.pop(context);
+                
+                // Mostrar mensaje de éxito
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Administrador ${firstNameController.text} creado correctamente')),
+                );
+              }
+            },
+            child: const Text('Crear Administrador'),
+          ),
+        ],
+      ),
+    ).then((_) {
+      // Limpiar controladores
+      firstNameController.dispose();
+      lastNameController.dispose();
+      emailController.dispose();
+      passwordController.dispose();
+    });
+  }
+  
+  // Modal para editar administrador existente
+  void _showEditAdminModal(BuildContext context, Administrator admin) {
+    final formKey = GlobalKey<FormState>();
+    final firstNameController = TextEditingController(text: admin.firstName);
+    final lastNameController = TextEditingController(text: admin.lastName);
+    final emailController = TextEditingController(text: admin.email);
+    String selectedRole = admin.role;
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Editar Administrador'),
+        content: SizedBox(
+          width: 500,
+          child: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Nombre
+                  TextFormField(
+                    controller: firstNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre',
+                      hintText: 'Ingrese el nombre',
+                    ),
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Por favor ingrese el nombre';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Apellido
+                  TextFormField(
+                    controller: lastNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Apellido',
+                      hintText: 'Ingrese el apellido',
+                    ),
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Por favor ingrese el apellido';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Correo electrónico
+                  TextFormField(
+                    controller: emailController,
+                    decoration: const InputDecoration(
+                      labelText: 'Correo Electrónico',
+                      hintText: 'ejemplo@empresa.com',
+                    ),
+                    keyboardType: TextInputType.emailAddress,
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Por favor ingrese el correo electrónico';
+                      }
+                      if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
+                        return 'Por favor ingrese un correo electrónico válido';
+                      }
+                      // Verificar si el correo ya existe (excepto el del admin actual)
+                      if (_administrators.any((a) => 
+                          a.id != admin.id && 
+                          a.email.toLowerCase() == value.toLowerCase())) {
+                        return 'Este correo electrónico ya está registrado';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Selector de rol
+                  DropdownButtonFormField<String>(
+                    value: selectedRole,
+                    decoration: const InputDecoration(
+                      labelText: 'Rol',
+                    ),
+                    items: _roleOptions.where((role) => role != 'Todos').map((role) => DropdownMenuItem(
+                      value: role,
+                      child: Text(role),
+                    )).toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        selectedRole = value;
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                // Aquí se implementaría la lógica para actualizar el administrador
+                // Por ahora solo cerramos el diálogo
+                Navigator.pop(context);
+                
+                // Mostrar mensaje de éxito
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Administrador ${firstNameController.text} actualizado correctamente')),
+                );
+              }
+            },
+            child: const Text('Guardar Cambios'),
+          ),
+        ],
+      ),
+    ).then((_) {
+      // Limpiar controladores
+      firstNameController.dispose();
+      lastNameController.dispose();
+      emailController.dispose();
+    });
+  }
+  
+  // Modal para confirmar activación/desactivación de cuenta
+  void _showToggleStatusModal(BuildContext context, Administrator admin) {
+    final bool newStatus = !admin.isActive;
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(newStatus ? 'Activar Cuenta' : 'Desactivar Cuenta'),
+        content: Text(
+          '¿Está seguro que desea ${newStatus ? "activar" : "desactivar"} la cuenta de ${admin.fullName}?'
+          '${!newStatus ? "\n\nEl administrador no podrá acceder al sistema hasta que se reactive su cuenta." : ""}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              // Aquí se implementaría la lógica para cambiar el estado
+              // Por ahora solo cerramos el diálogo
+              Navigator.pop(context);
+              
+              // Mostrar mensaje de éxito
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Cuenta ${newStatus ? "activada" : "desactivada"} correctamente')),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: newStatus ? Colors.green : Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: Text('Confirmar ${newStatus ? "Activación" : "Desactivación"}'),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  // Modal para confirmar eliminación de administrador
+  void _showDeleteAdminModal(BuildContext context, Administrator admin) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Eliminar Administrador'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'ADVERTENCIA: Esta acción no se puede deshacer.',
+              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              '¿Está seguro que desea eliminar permanentemente la cuenta de ${admin.fullName}?\n\n'
+              'Todos los datos asociados a este administrador serán eliminados del sistema.',
+            ),
+            const SizedBox(height: 16),
+            // Campo para confirmar con la contraseña del super admin actual
+            const TextField(
+              decoration: InputDecoration(
+                labelText: 'Ingrese su contraseña para confirmar',
+                hintText: 'Su contraseña actual',
+              ),
+              obscureText: true,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              // Aquí se implementaría la lógica para eliminar el administrador
+              // Por ahora solo cerramos el diálogo
+              Navigator.pop(context);
+              
+              // Mostrar mensaje de éxito
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Administrador eliminado correctamente')),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Eliminar Definitivamente'),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  // Modal para restablecer contraseña
+  void _showResetPasswordModal(BuildContext context, Administrator admin) {
+    bool generatePassword = true;
+    final passwordController = TextEditingController();
+    
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('Cambiar Contraseña'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Cambiar la contraseña para ${admin.fullName} (${admin.email})',
+              ),
+              const SizedBox(height: 16),
+              
+              // Opciones para cambiar contraseña
+              RadioListTile<bool>(
+                title: const Text('Generar contraseña y enviar por correo'),
+                value: true,
+                groupValue: generatePassword,
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      generatePassword = value;
+                    });
+                  }
+                },
+              ),
+              
+              RadioListTile<bool>(
+                title: const Text('Establecer contraseña manualmente'),
+                value: false,
+                groupValue: generatePassword,
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      generatePassword = value;
+                    });
+                  }
+                },
+              ),
+              
+              // Campo para contraseña manual
+              if (!generatePassword)
+                TextFormField(
+                  controller: passwordController,
+                  decoration: const InputDecoration(
+                    labelText: 'Nueva Contraseña',
+                    hintText: 'Ingrese la nueva contraseña',
+                  ),
+                  obscureText: true,
+                  validator: (value) {
+                    if (!generatePassword && (value == null || value.isEmpty)) {
+                      return 'Por favor ingrese una contraseña';
+                    }
+                    if (!generatePassword && value!.length < 8) {
+                      return 'La contraseña debe tener al menos 8 caracteres';
+                    }
+                    return null;
+                  },
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                // Aquí se implementaría la lógica para cambiar la contraseña
+                // Por ahora solo cerramos el diálogo
+                Navigator.pop(context);
+                
+                // Mostrar mensaje de éxito
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(generatePassword 
+                    ? 'Se ha enviado un correo con instrucciones para restablecer la contraseña' 
+                    : 'La contraseña ha sido cambiada correctamente')),
+                );
+              },
+              child: const Text('Cambiar Contraseña'),
+            ),
+          ],
+        ),
+      ),
+    ).then((_) {
+      // Limpiar controlador
+      passwordController.dispose();
+    });
+  }
+}

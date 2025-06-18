@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100" viewBox="0 0 300 100">
+  <g fill="none" fill-rule="evenodd">
+    <!-- Red circle -->
+    <circle cx="20" cy="50" r="15" fill="#E63946"/>
+    <!-- Arc around the circle -->
+    <path d="M 5 50 A 15 15 0 1 1 35 50" stroke="#0D1B2A" stroke-width="5" fill="none"/>
+    <!-- Text "CANTERA" -->
+    <text x="50" y="60" font-family="Arial" font-weight="bold" font-size="30" fill="#0D1B2A">CANTERA</text>
+    <!-- Text "DIGITAL" -->
+    <text x="190" y="60" font-family="Arial" font-weight="bold" font-size="25" fill="#0D1B2A">DIGITAL</text>
+  </g>
+</svg>

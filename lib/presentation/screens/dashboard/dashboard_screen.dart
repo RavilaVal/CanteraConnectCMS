@@ -1,0 +1,653 @@
+import 'package:flutter/material.dart';
+import 'package:fl_chart/fl_chart.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:go_router/go_router.dart';
+
+class DashboardScreen extends StatelessWidget {
+  const DashboardScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    
+    return Scaffold(
+      body: Row(
+        children: [
+          // Sidebar navigation
+          _buildSidebar(context),
+          
+          // Main content area
+          Expanded(
+            child: Container(
+              color: theme.scaffoldBackgroundColor,
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: SingleChildScrollView(
+                  child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Dashboard',
+                      style: theme.textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: 24),
+                    
+                    // KPI Cards
+                    _buildKpiCards(context),
+                    const SizedBox(height: 24),
+                    
+                    // Mood trend chart
+                    _buildMoodTrendChart(context),
+                    const SizedBox(height: 24),
+                    
+                    // Mood distribution
+                    _buildMoodDistribution(context),
+                  ],
+                ),
+              ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildSidebar(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    
+    return Container(
+      width: 280,
+      color: colorScheme.primary,
+      child: Column(
+        children: [
+          // App logo/title
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            alignment: Alignment.center,
+            child: Text(
+              'CanteraConnect',
+              style: GoogleFonts.montserrat(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onPrimary,
+              ),
+            ),
+          ),
+          
+          const Divider(color: Colors.white24, height: 1),
+          
+          // Navigation items
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                _buildNavItem(
+                  context, 
+                  'Dashboard', 
+                  Icons.dashboard_rounded,
+                  isSelected: true,
+                  onTap: () {},
+                ),
+                _buildNavItem(
+                  context, 
+                  'Análisis de Estados de Ánimo', 
+                  Icons.analytics_rounded,
+                  onTap: () {
+                    // Navegar a la pantalla de análisis de estados de ánimo
+                    context.go('/mood-analysis');
+                  },
+                ),
+                _buildNavItem(
+                  context, 
+                  'Gestión de Trabajadores', 
+                  Icons.people_alt_rounded,
+                  onTap: () {
+                    // Navegar a la pantalla de gestión de trabajadores
+                    context.go('/worker-management');
+                  },
+                ),
+                _buildNavItem(
+                  context, 
+                  'Tablón de Anuncios', 
+                  Icons.announcement_rounded,
+                  onTap: () {
+                    // Navegar a la pantalla de tablón de anuncios
+                    context.go('/announcements');
+                  },
+                ),
+                _buildNavItem(
+                  context, 
+                  'Configuración', 
+                  Icons.settings_rounded,
+                  onTap: () {},
+                ),
+                _buildNavItem(
+                  context, 
+                  'Gestión de Administradores', 
+                  Icons.admin_panel_settings_rounded,
+                  onTap: () {
+                    // Navegar a la pantalla de gestión de administradores
+                    context.go('/admin-management');
+                  },
+                ),
+              ],
+            ),
+          ),
+          
+          // User info and logout
+          Container(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                const Divider(color: Colors.white24, height: 1),
+                const SizedBox(height: 16),
+                _buildNavItem(
+                  context, 
+                  'Cerrar Sesión', 
+                  Icons.logout_rounded,
+                  onTap: () {},
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildNavItem(
+    BuildContext context, 
+    String title, 
+    IconData icon, 
+    {bool isSelected = false, 
+    required VoidCallback onTap}
+  ) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    
+    return Material(
+      color: isSelected 
+          ? colorScheme.primaryContainer.withOpacity(0.2) 
+          : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        hoverColor: colorScheme.primaryContainer.withOpacity(0.1),
+        splashColor: colorScheme.primaryContainer.withOpacity(0.1),
+        highlightColor: colorScheme.primaryContainer.withOpacity(0.1),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Icon(
+                icon, 
+                color: colorScheme.onPrimary.withOpacity(isSelected ? 1 : 0.7),
+                size: 24,
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  title,
+                  style: GoogleFonts.openSans(
+                    fontSize: 16,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                    color: colorScheme.onPrimary.withOpacity(isSelected ? 1 : 0.7),
+                  ),
+                ),
+              ),
+              if (isSelected)
+                Container(
+                  width: 4,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: colorScheme.secondary,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildKpiCards(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _buildKpiCard(
+            context,
+            'Ánimo Promedio Hoy',
+            '4.2 - Motivado',
+            Icons.sentiment_satisfied_alt_rounded,
+            Colors.green,
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: _buildKpiCard(
+            context,
+            'Participación Hoy',
+            '120/150 Registros',
+            Icons.how_to_vote_rounded,
+            Colors.blue,
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: _buildKpiCard(
+            context,
+            'Usuarios Activos',
+            '150',
+            Icons.people_alt_rounded,
+            Colors.orange,
+          ),
+        ),
+      ],
+    );
+  }
+  
+  Widget _buildKpiCard(
+    BuildContext context, 
+    String title, 
+    String value, 
+    IconData icon,
+    Color iconColor,
+  ) {
+    final theme = Theme.of(context);
+    
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  icon,
+                  color: iconColor,
+                  size: 28,
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  title,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              value,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildMoodTrendChart(BuildContext context) {
+    final theme = Theme.of(context);
+    
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Tendencia del Ánimo Promedio (Últimos 30 Días)',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              height: 300,
+              child: _buildLineChart(context),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildLineChart(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    
+    // Sample data points for the chart
+    final List<FlSpot> spots = [
+      FlSpot(1, 3.5),
+      FlSpot(3, 4.1),
+      FlSpot(5, 3.8),
+      FlSpot(7, 4.0),
+      FlSpot(9, 3.6),
+      FlSpot(11, 3.8),
+      FlSpot(13, 4.2),
+      FlSpot(15, 3.9),
+      FlSpot(17, 3.7),
+      FlSpot(19, 3.5),
+      FlSpot(21, 3.2),
+      FlSpot(23, 3.3),
+      FlSpot(25, 3.8),
+      FlSpot(27, 4.0),
+      FlSpot(30, 4.2),
+    ];
+    
+    return Container(
+      decoration: BoxDecoration(
+        color: colorScheme.primary.withOpacity(0.9),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: LineChart(
+        LineChartData(
+          gridData: FlGridData(
+            show: true,
+            drawVerticalLine: false,
+            horizontalInterval: 1,
+            getDrawingHorizontalLine: (value) {
+              return FlLine(
+                color: colorScheme.onPrimary.withOpacity(0.2),
+                strokeWidth: 1,
+              );
+            },
+          ),
+          titlesData: FlTitlesData(
+            show: true,
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 30,
+                getTitlesWidget: (value, meta) {
+                  String text = '';
+                  switch (value.toInt()) {
+                    case 1:
+                      text = 'Jul 1';
+                      break;
+                    case 15:
+                      text = 'Jul 15';
+                      break;
+                    case 30:
+                      text = 'Jul 30';
+                      break;
+                  }
+                  
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8.0),
+                    child: Text(
+                      text,
+                      style: GoogleFonts.openSans(
+                        color: colorScheme.onPrimary.withOpacity(0.8),
+                        fontSize: 12,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            leftTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 80,
+                getTitlesWidget: (value, meta) {
+                  IconData? icon;
+                  Color? color;
+                  
+                  switch (value.toInt()) {
+                    case 1:
+                      icon = Icons.sentiment_very_dissatisfied;
+                      color = Colors.red;
+                      break;
+                    case 2:
+                      icon = Icons.sentiment_dissatisfied;
+                      color = Colors.orange;
+                      break;
+                    case 3:
+                      icon = Icons.sentiment_neutral;
+                      color = Colors.blue;
+                      break;
+                    case 4:
+                      icon = Icons.sentiment_satisfied;
+                      color = Colors.green;
+                      break;
+                    case 5:
+                      icon = Icons.sentiment_very_satisfied;
+                      color = Colors.yellow;
+                      break;
+                  }
+                  
+                  return icon != null ? Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: Icon(
+                      icon,
+                      color: color,
+                      size: 18,
+                    ),
+                  ) : const SizedBox.shrink();
+                },
+              ),
+            ),
+            topTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: false,
+              ),
+            ),
+            rightTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: false,
+              ),
+            ),
+          ),
+          borderData: FlBorderData(
+            show: false,
+          ),
+          minX: 1,
+          maxX: 30,
+          minY: 1,
+          maxY: 5,
+          lineBarsData: [
+            LineChartBarData(
+              spots: spots,
+              isCurved: true,
+              color: colorScheme.secondary,
+              barWidth: 3,
+              isStrokeCapRound: true,
+              dotData: FlDotData(
+                show: false,
+              ),
+              belowBarData: BarAreaData(
+                show: true,
+                color: colorScheme.secondary.withOpacity(0.2),
+                gradient: LinearGradient(
+                  colors: [
+                    colorScheme.secondary.withOpacity(0.5),
+                    colorScheme.secondary.withOpacity(0.2),
+                    colorScheme.secondary.withOpacity(0.0),
+                  ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildMoodDistribution(BuildContext context) {
+    final theme = Theme.of(context);
+    
+    // Colores para los estados de ánimo según especificaciones
+    final happyColor = Colors.yellow; // Amarillo para feliz
+    final motivatedColor = Colors.green; // Verde para motivado
+    final calmColor = Colors.blue; // Azul para tranquilo
+    final stressedColor = Colors.orange; // Naranja para estresado
+    final angryColor = Colors.red; // Rojo para enojado
+    
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Distribución Actual de Estados de Ánimo',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              height: 200,
+              child: Row(
+                children: [
+                  // Pie chart
+                  Expanded(
+                    flex: 2,
+                    child: _buildPieChart(context),
+                  ),
+                  
+                  // Legend
+                  Expanded(
+                    flex: 3,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 24.0),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          _buildLegendItem(context, 'Feliz', '35%', happyColor),
+                          const SizedBox(height: 12),
+                          _buildLegendItem(context, 'Motivado', '25%', motivatedColor),
+                          const SizedBox(height: 12),
+                          _buildLegendItem(context, 'Tranquilo', '20%', calmColor),
+                          const SizedBox(height: 12),
+                          _buildLegendItem(context, 'Estresado', '15%', stressedColor),
+                          const SizedBox(height: 12),
+                          _buildLegendItem(context, 'Enojado', '5%', angryColor),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () {},
+                  icon: const Icon(Icons.bar_chart_rounded),
+                  label: const Text('Ver Reporte Detallado'),
+                ),
+                const SizedBox(width: 16),
+                ElevatedButton.icon(
+                  onPressed: () {},
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Añadir Trabajador'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildPieChart(BuildContext context) {
+    // Colores para los estados de ánimo según especificaciones
+    final happyColor = Colors.yellow; // Amarillo para feliz
+    final motivatedColor = Colors.green; // Verde para motivado
+    final calmColor = Colors.blue; // Azul para tranquilo
+    final stressedColor = Colors.orange; // Naranja para estresado
+    final angryColor = Colors.red; // Rojo para enojado
+    
+    return PieChart(
+      PieChartData(
+        sectionsSpace: 2,
+        centerSpaceRadius: 40,
+        sections: [
+          PieChartSectionData(
+            value: 35,
+            color: happyColor,
+            radius: 80,
+            showTitle: false,
+          ),
+          PieChartSectionData(
+            value: 25,
+            color: motivatedColor,
+            radius: 80,
+            showTitle: false,
+          ),
+          PieChartSectionData(
+            value: 20,
+            color: calmColor,
+            radius: 80,
+            showTitle: false,
+          ),
+          PieChartSectionData(
+            value: 15,
+            color: stressedColor,
+            radius: 80,
+            showTitle: false,
+          ),
+          PieChartSectionData(
+            value: 5,
+            color: angryColor,
+            radius: 80,
+            showTitle: false,
+          ),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildLegendItem(
+    BuildContext context, 
+    String title, 
+    String percentage, 
+    Color color,
+  ) {
+    final theme = Theme.of(context);
+    
+    return Row(
+      children: [
+        Container(
+          width: 16,
+          height: 16,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          title,
+          style: theme.textTheme.bodyLarge,
+        ),
+        const Spacer(),
+        Text(
+          percentage,
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
+  }
+}
