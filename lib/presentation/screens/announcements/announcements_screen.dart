@@ -735,231 +735,242 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
 
   Future<void> _showAnnouncementFormDialog(BuildContext context, {required bool isCreating}) async {
     final theme = Theme.of(context);
+    
+    // If editing, create a copy of the selected announcement
+    if (!isCreating && _selectedAnnouncement != null) {
+      _editingAnnouncement = _selectedAnnouncement!.copy();
+    }
+    
+    // Controllers for form fields
     final titleController = TextEditingController(text: _editingAnnouncement?.title ?? '');
     final contentController = TextEditingController(text: _editingAnnouncement?.content ?? '');
     final formKey = GlobalKey<FormState>();
     
+    bool isSubmitting = false;
+    
     await showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(isCreating ? 'Crear Nuevo Anuncio' : 'Editar Anuncio'),
-        content: SizedBox(
-          width: 600,
-          child: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextFormField(
-                    controller: titleController,
-                    decoration: const InputDecoration(
-                      labelText: 'Título del Anuncio',
-                      hintText: 'Ingrese un título descriptivo',
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'El título es obligatorio';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: contentController,
-                    decoration: const InputDecoration(
-                      labelText: 'Contenido del Anuncio',
-                      hintText: 'Ingrese el contenido detallado del anuncio',
-                      alignLabelWithHint: true,
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'El contenido es obligatorio';
-                      }
-                      return null;
-                    },
-                    maxLines: 8,
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            // Aquí iría la lógica para seleccionar una imagen
-                            // En una implementación real, esto abriría un selector de archivos
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Funcionalidad de carga de imágenes en desarrollo'),
-                              ),
-                            );
-                          },
-                          icon: const Icon(Icons.image),
-                          label: const Text('Adjuntar Imagen'),
-                        ),
+      barrierDismissible: !isSubmitting,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (builderContext, setDialogState) => AlertDialog(
+          title: Text(isCreating ? 'Crear Nuevo Anuncio' : 'Editar Anuncio'),
+          content: SizedBox(
+            width: 600,
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextFormField(
+                      controller: titleController,
+                      decoration: const InputDecoration(
+                        labelText: 'Título del Anuncio',
+                        hintText: 'Ingrese un título descriptivo',
                       ),
-                      if (_editingAnnouncement?.imageUrl != null) ...[
-                        const SizedBox(width: 8),
-                        IconButton(
-                          icon: const Icon(Icons.delete),
-                          tooltip: 'Eliminar imagen',
-                          onPressed: () {
-                            setState(() {
-                              if (_editingAnnouncement != null) {
-                                _editingAnnouncement = _editingAnnouncement!.copyWith(imageUrl: null);
-                              }
-                            });
-                            Navigator.pop(context);
-                            _showAnnouncementFormDialog(context, isCreating: isCreating);
-                          },
-                        ),
-                      ],
-                    ],
-                  ),
-                  if (_editingAnnouncement?.imageUrl != null) ...[
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'El título es obligatorio';
+                        }
+                        return null;
+                      },
+                    ),
                     const SizedBox(height: 16),
-                    Container(
-                      height: 160,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
+                    TextFormField(
+                      controller: contentController,
+                      decoration: const InputDecoration(
+                        labelText: 'Contenido del Anuncio',
+                        hintText: 'Ingrese el contenido detallado del anuncio',
+                        alignLabelWithHint: true,
                       ),
-                      child: ClipRRect(
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'El contenido es obligatorio';
+                        }
+                        return null;
+                      },
+                      maxLines: 8,
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: isSubmitting ? null : () {
+                              // Aquí iría la lógica para seleccionar una imagen
+                              // En una implementación real, esto abriría un selector de archivos
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Funcionalidad de carga de imágenes en desarrollo'),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.image),
+                            label: const Text('Adjuntar Imagen'),
+                          ),
+                        ),
+                        if (_editingAnnouncement?.imageUrl != null) ...[
+                          const SizedBox(width: 8),
+                          IconButton(
+                            icon: const Icon(Icons.delete),
+                            tooltip: 'Eliminar imagen',
+                            onPressed: isSubmitting ? null : () {
+                              setDialogState(() {
+                                if (_editingAnnouncement != null) {
+                                  _editingAnnouncement = _editingAnnouncement!.copyWith(imageUrl: null);
+                                }
+                              });
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (_editingAnnouncement?.imageUrl != null) ...[
+                      const SizedBox(height: 16),
+                      ClipRRect(
                         borderRadius: BorderRadius.circular(8),
                         child: Image.network(
                           _editingAnnouncement!.imageUrl!,
-                          fit: BoxFit.contain,
-                          loadingBuilder: (context, child, loadingProgress) {
-                            if (loadingProgress == null) return child;
-                            return Center(
-                              child: CircularProgressIndicator(
-                                value: loadingProgress.expectedTotalBytes != null
-                                    ? loadingProgress.cumulativeBytesLoaded / 
-                                      loadingProgress.expectedTotalBytes!
-                                    : null,
-                              ),
-                            );
-                          },
-                          errorBuilder: (context, error, stackTrace) {
-                            return Container(
-                              color: Colors.grey[200],
-                              child: const Center(
-                                child: Icon(
-                                  Icons.broken_image,
-                                  size: 40,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                            );
-                          },
+                          height: 120,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
                         ),
                       ),
-                    ),
+                    ],
                   ],
-                  const SizedBox(height: 16),
-                  // Opcional: Programación de publicación
-                  Row(
-                    children: [
-                      const Icon(Icons.calendar_today, size: 20),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Programar publicación',
-                        style: theme.textTheme.titleSmall,
-                      ),
-                      const SizedBox(width: 16),
-                      Switch(
-                        value: false, // Estado para habilitar/deshabilitar la programación
-                        onChanged: (value) {
-                          // Aquí iría la lógica para habilitar/deshabilitar la programación
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Funcionalidad de programación en desarrollo'),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  // Opcional: Dirigir a grupos específicos
-                  Row(
-                    children: [
-                      const Icon(Icons.group, size: 20),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Dirigir a grupos específicos',
-                        style: theme.textTheme.titleSmall,
-                      ),
-                      const SizedBox(width: 16),
-                      Switch(
-                        value: false, // Estado para habilitar/deshabilitar la selección de grupos
-                        onChanged: (value) {
-                          // Aquí iría la lógica para habilitar/deshabilitar la selección de grupos
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Funcionalidad de grupos en desarrollo'),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-            },
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                setState(() {
-                  if (_editingAnnouncement != null) {
-                    final updatedAnnouncement = _editingAnnouncement!.copyWith(
-                      title: titleController.text,
-                      content: contentController.text,
-                    );
-                    
+          actions: [
+            TextButton(
+              onPressed: isSubmitting ? null : () {
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: isSubmitting ? null : () async {
+                // Validate form
+                if (formKey.currentState!.validate()) {
+                  final title = titleController.text.trim();
+                  final content = contentController.text.trim();
+                  
+                  // Set submitting state
+                  setDialogState(() {
+                    isSubmitting = true;
+                  });
+                  
+                  try {
                     if (isCreating) {
-                      // Add new announcement
-                      _announcements.insert(0, updatedAnnouncement);
-                    } else {
-                      // Update existing announcement
-                      final index = _announcements.indexWhere((a) => a.id == updatedAnnouncement.id);
-                      if (index >= 0) {
-                        _announcements[index] = updatedAnnouncement;
-                      }
+                      // Create new announcement using the repository
+                      developer.log('Creating new announcement with title: $title', name: 'AnnouncementsScreen');
                       
-                      // Update selected announcement if it's the one being edited
-                      if (_selectedAnnouncement?.id == updatedAnnouncement.id) {
-                        _selectedAnnouncement = updatedAnnouncement;
+                      final newAnnouncement = await _announcementRepository.createAnnouncement(
+                        title: title,
+                        content: content,
+                      );
+                      
+                      developer.log('Successfully created announcement with ID: ${newAnnouncement.id}', name: 'AnnouncementsScreen');
+                      
+                      // Update the state in the parent widget
+                      setState(() {
+                        // Add the new announcement to the list
+                        _announcements.insert(0, newAnnouncement);
+                        _editingAnnouncement = null;
+                      });
+                      
+                      // Close the dialog and show success message
+                      Navigator.pop(dialogContext);
+                      
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: const Text('Anuncio creado con éxito'),
+                          backgroundColor: theme.colorScheme.primary,
+                        ),
+                      );
+                    } else {
+                      // Update existing announcement (not implemented in API yet)
+                      // For now, just update locally
+                      setState(() {
+                        if (_editingAnnouncement != null) {
+                          final updatedAnnouncement = _editingAnnouncement!.copyWith(
+                            title: title,
+                            content: content,
+                          );
+                          
+                          // Update existing announcement
+                          final index = _announcements.indexWhere((a) => a.id == updatedAnnouncement.id);
+                          if (index >= 0) {
+                            _announcements[index] = updatedAnnouncement;
+                          }
+                          
+                          // Update selected announcement if it's the one being edited
+                          if (_selectedAnnouncement?.id == updatedAnnouncement.id) {
+                            _selectedAnnouncement = updatedAnnouncement;
+                          }
+                          
+                          _editingAnnouncement = null;
+                        }
+                      });
+                      
+                      // Close the dialog and show success message
+                      Navigator.pop(dialogContext);
+                      
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: const Text('Anuncio actualizado con éxito'),
+                          backgroundColor: theme.colorScheme.primary,
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    developer.log('Error saving announcement: ${e.toString()}', name: 'AnnouncementsScreen', error: e);
+                    
+                    // Reset submitting state
+                    setDialogState(() {
+                      isSubmitting = false;
+                    });
+                    
+                    // Show error message
+                    String errorMsg = 'Error al guardar el anuncio';
+                    
+                    // Handle specific DioException cases
+                    if (e is DioException) {
+                      if (e.response != null) {
+                        errorMsg = 'Error ${e.response?.statusCode}: ${e.response?.statusMessage ?? "Desconocido"}';
+                        developer.log('Server error response: ${e.response?.data}', name: 'AnnouncementsScreen');
+                      } else if (e.type == DioExceptionType.connectionTimeout) {
+                        errorMsg = 'Tiempo de conexión agotado';
+                      } else if (e.type == DioExceptionType.receiveTimeout) {
+                        errorMsg = 'Tiempo de respuesta agotado';
+                      } else if (e.type == DioExceptionType.connectionError) {
+                        errorMsg = 'Error de conexión. Verifica tu internet';
                       }
                     }
                     
-                    _editingAnnouncement = null;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(errorMsg),
+                        backgroundColor: theme.colorScheme.error,
+                      ),
+                    );
                   }
-                });
-                
-                Navigator.pop(context);
-                
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(isCreating ? 'Anuncio creado con éxito' : 'Anuncio actualizado con éxito'),
-                    backgroundColor: theme.colorScheme.primary,
-                  ),
-                );
-              }
-            },
-            child: Text(isCreating ? 'Publicar Anuncio' : 'Guardar Cambios'),
-          ),
-        ],
+                }
+              },
+              child: isSubmitting
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : Text(isCreating ? 'Publicar Anuncio' : 'Guardar Cambios'),
+            ),
+          ],
+        ),
       ),
     );
   }
