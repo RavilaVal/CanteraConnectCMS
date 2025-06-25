@@ -14,7 +14,7 @@ class AnnouncementRepository {
     _dio = dio ?? Dio(),
     _secureStorage = secureStorage ?? const FlutterSecureStorage();
   
-  Future<List<Announcement>> getAnnouncements({int page = 1, int pageSize = 2}) async {
+  Future<List<Announcement>> getAnnouncements({int page = 1, int pageSize = 10}) async {
     try {
       developer.log('Fetching announcements from API', name: 'AnnouncementRepository');
       
@@ -173,6 +173,52 @@ class AnnouncementRepository {
       return announcement;
     } catch (e) {
       developer.log('Error updating announcement with ID $id: ${e.toString()}', name: 'AnnouncementRepository', error: e);
+      rethrow; // Rethrow to let the caller handle the error
+    }
+  }
+  
+  /// Deletes an announcement with the given ID
+  /// 
+  /// Makes a DELETE request to the API
+  Future<bool> deleteAnnouncement({required String id}) async {
+    try {
+      developer.log('Deleting announcement with ID: $id', name: 'AnnouncementRepository');
+      
+      // Get the authentication token from secure storage
+      final token = await _secureStorage.read(key: 'auth_token');
+      
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+      
+      developer.log('Retrieved auth token for API call', name: 'AnnouncementRepository');
+      
+      // Make the API call with the token as Bearer token
+      final response = await _dio.delete(
+        'https://api-cantera-connect.canteradigital.io/api/Announcement/$id',
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+          },
+          contentType: Headers.jsonContentType,
+          responseType: ResponseType.json,
+        ),
+      );
+      
+      developer.log('Delete announcement API response status: ${response.statusCode}', name: 'AnnouncementRepository');
+      
+      // Check if the deletion was successful (usually 200 or 204)
+      final isSuccess = response.statusCode == 200 || response.statusCode == 204;
+      
+      if (isSuccess) {
+        developer.log('Successfully deleted announcement with ID: $id', name: 'AnnouncementRepository');
+      } else {
+        developer.log('Failed to delete announcement with ID: $id. Status code: ${response.statusCode}', name: 'AnnouncementRepository');
+      }
+      
+      return isSuccess;
+    } catch (e) {
+      developer.log('Error deleting announcement with ID $id: ${e.toString()}', name: 'AnnouncementRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
     }
   }

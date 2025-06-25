@@ -981,46 +981,125 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
 
   Future<void> _showDeleteConfirmationDialog(BuildContext context, Announcement announcement) async {
     final theme = Theme.of(context);
+    bool isDeleting = false;
     
     await showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Confirmar Eliminación'),
-        content: Text('¿Está seguro que desea eliminar el anuncio "${announcement.title}"? Esta acción no se puede deshacer.'),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-            },
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              setState(() {
-                _announcements.removeWhere((a) => a.id == announcement.id);
-                
-                // Clear selected announcement if it's the one being deleted
-                if (_selectedAnnouncement?.id == announcement.id) {
-                  _selectedAnnouncement = null;
-                }
-              });
-              
-              Navigator.pop(context);
-              
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: const Text('Anuncio eliminado con éxito'),
-                  backgroundColor: theme.colorScheme.primary,
-                ),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: theme.colorScheme.error,
-              foregroundColor: theme.colorScheme.onError,
+      barrierDismissible: !isDeleting,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Confirmar Eliminación'),
+          content: Text('¿Está seguro que desea eliminar el anuncio "${announcement.title}"? Esta acción no se puede deshacer.'),
+          actions: [
+            TextButton(
+              onPressed: isDeleting ? null : () {
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Cancelar'),
             ),
-            child: const Text('Eliminar'),
-          ),
-        ],
+            ElevatedButton(
+              onPressed: isDeleting ? null : () async {
+                try {
+                  // Set deleting state to show loading and disable buttons
+                  setDialogState(() {
+                    isDeleting = true;
+                  });
+                  
+                  developer.log('Deleting announcement with ID: ${announcement.id}', name: 'AnnouncementsScreen');
+                  
+                  // Call the repository to delete the announcement
+                  final success = await _announcementRepository.deleteAnnouncement(id: announcement.id);
+                  
+                  if (success) {
+                    developer.log('Successfully deleted announcement with ID: ${announcement.id}', name: 'AnnouncementsScreen');
+                    
+                    // Update the UI
+                    setState(() {
+                      _announcements.removeWhere((a) => a.id == announcement.id);
+                      
+                      // Clear selected announcement if it's the one being deleted
+                      if (_selectedAnnouncement?.id == announcement.id) {
+                        _selectedAnnouncement = null;
+                      }
+                    });
+                    
+                    // Close the dialog
+                    Navigator.pop(dialogContext);
+                    
+                    // Show success message
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: const Text('Anuncio eliminado con éxito'),
+                        backgroundColor: theme.colorScheme.primary,
+                      ),
+                    );
+                  } else {
+                    // Handle unsuccessful deletion (server returned non-success status)
+                    setDialogState(() {
+                      isDeleting = false;
+                    });
+                    
+                    Navigator.pop(dialogContext);
+                    
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: const Text('No se pudo eliminar el anuncio'),
+                        backgroundColor: theme.colorScheme.error,
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  developer.log('Error deleting announcement: ${e.toString()}', name: 'AnnouncementsScreen', error: e);
+                  
+                  // Reset deleting state
+                  setDialogState(() {
+                    isDeleting = false;
+                  });
+                  
+                  // Show error message
+                  String errorMsg = 'Error al eliminar el anuncio';
+                  
+                  // Handle specific DioException cases
+                  if (e is DioException) {
+                    if (e.response != null) {
+                      errorMsg = 'Error ${e.response?.statusCode}: ${e.response?.statusMessage ?? "Desconocido"}';
+                      developer.log('Server error response: ${e.response?.data}', name: 'AnnouncementsScreen');
+                    } else if (e.type == DioExceptionType.connectionTimeout) {
+                      errorMsg = 'Tiempo de conexión agotado';
+                    } else if (e.type == DioExceptionType.receiveTimeout) {
+                      errorMsg = 'Tiempo de respuesta agotado';
+                    } else if (e.type == DioExceptionType.connectionError) {
+                      errorMsg = 'Error de conexión. Verifica tu internet';
+                    }
+                  }
+                  
+                  Navigator.pop(dialogContext);
+                  
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(errorMsg),
+                      backgroundColor: theme.colorScheme.error,
+                    ),
+                  );
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: theme.colorScheme.error,
+                foregroundColor: theme.colorScheme.onError,
+              ),
+              child: isDeleting
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      ),
+                    )
+                  : const Text('Eliminar'),
+            ),
+          ],
+        ),
       ),
     );
   }
