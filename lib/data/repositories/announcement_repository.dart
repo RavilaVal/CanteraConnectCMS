@@ -76,21 +76,20 @@ class AnnouncementRepository {
       developer.log('Retrieved auth token for API call', name: 'AnnouncementRepository');
       developer.log('Creating announcement with title: $title', name: 'AnnouncementRepository');
       
-      // Prepare the request body
-      final requestBody = {
-        'title': title,
-        'content': content,
-      };
+      // Prepare the request body as form-data
+      final formData = FormData.fromMap({
+        'Title': title,
+        'Content': content,
+      });
       
-      // Make the API call with the token as Bearer token
+      // Make the API call with the token as Bearer token and form-data
       final response = await _dio.post(
         'https://api-cantera-connect.canteradigital.io/api/Announcement',
-        data: requestBody,
+        data: formData,
         options: Options(
           headers: {
             'Authorization': 'Bearer $token',
           },
-          contentType: Headers.jsonContentType,
           responseType: ResponseType.json,
         ),
       );
@@ -135,21 +134,20 @@ class AnnouncementRepository {
       developer.log('Retrieved auth token for API call', name: 'AnnouncementRepository');
       developer.log('Updating announcement with ID: $id, title: $title', name: 'AnnouncementRepository');
       
-      // Prepare the request body
-      final requestBody = {
-        'title': title,
-        'content': content,
-      };
+      // Prepare the request body as form-data
+      final formData = FormData.fromMap({
+        'Title': title,
+        'Content': content,
+      });
       
-      // Make the API call with the token as Bearer token
+      // Make the API call with the token as Bearer token and form-data
       final response = await _dio.put(
         'https://api-cantera-connect.canteradigital.io/api/Announcement/$id',
-        data: requestBody,
+        data: formData,
         options: Options(
           headers: {
             'Authorization': 'Bearer $token',
           },
-          contentType: Headers.jsonContentType,
           responseType: ResponseType.json,
         ),
       );
