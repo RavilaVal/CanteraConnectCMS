@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../domain/entities/worker.dart';
+import '../../../domain/entities/department.dart';
 import '../../../data/providers/worker_providers.dart';
 
 class WorkerManagementScreen extends ConsumerStatefulWidget {
@@ -56,16 +57,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
     });
   }
   
-  // Opciones para filtros
-  final List<String> _departmentOptions = [
-    'Todos',
-    'Administración',
-    'Recursos Humanos',
-    'Operaciones',
-    'Tecnología',
-    'Ventas',
-  ];
-  
+  // Opciones para filtros de estado
   final List<String> _statusOptions = [
     'Todos',
     'Activo',
@@ -129,6 +121,8 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                   _buildToolbar(context),
                   
                   const SizedBox(height: 24),
+                  
+
                   
                   // Workers table with async state handling
                   Expanded(
@@ -476,22 +470,56 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
             const SizedBox(width: 16),
             
             // Filtro de departamento
-            DropdownButton<String>(
-              value: _selectedDepartmentFilter,
-              hint: const Text('Departamento'),
-              items: _departmentOptions.map((String value) {
-                return DropdownMenuItem<String>(
-                  value: value,
-                  child: Text(value),
+            ref.watch(departmentsProvider).when(
+              data: (departments) {
+                // Crear la lista de opciones con 'Todos' al inicio
+                final List<String> departmentOptions = ['Todos'];
+                for (var dept in departments) {
+                  departmentOptions.add(dept.name);
+                }
+                
+                // Asegurar que el valor seleccionado existe en la lista
+                if (!departmentOptions.contains(_selectedDepartmentFilter)) {
+                  _selectedDepartmentFilter = 'Todos';
+                }
+                
+                return DropdownButton<String>(
+                  value: _selectedDepartmentFilter,
+                  hint: const Text('Departamento'),
+                  underline: Container(),
+                  items: departmentOptions.map<DropdownMenuItem<String>>((String value) {
+                    return DropdownMenuItem<String>(
+                      value: value,
+                      child: Text(value),
+                    );
+                  }).toList(),
+                  onChanged: (String? newValue) {
+                    if (newValue != null) {
+                      setState(() {
+                        _selectedDepartmentFilter = newValue;
+                        _applyFilters();
+                      });
+                    }
+                  },
                 );
-              }).toList(),
-              onChanged: (newValue) {
-                setState(() {
-                  _selectedDepartmentFilter = newValue!;
-                  _applyFilters();
-                });
               },
+              loading: () => const SizedBox(
+                height: 24,
+                width: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              error: (_, __) => DropdownButton<String>(
+                value: 'Todos',
+                hint: const Text('Departamento'),
+                underline: Container(),
+                items: const [DropdownMenuItem<String>(
+                  value: 'Todos',
+                  child: Text('Todos'),
+                )],
+                onChanged: (String? newValue) {},
+              ),
             ),
+            
             const SizedBox(width: 24),
             
             // Filtro de estado

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../repositories/worker_repository.dart';
 import '../../domain/entities/worker.dart';
+import '../../domain/entities/department.dart';
 
 // Provider for the WorkerRepository instance
 final workerRepositoryProvider = Provider<WorkerRepository>((ref) {
@@ -12,5 +13,13 @@ final workersProvider = FutureProvider.family<List<Worker>, ({int page, int page
   (ref, params) async {
     final repository = ref.watch(workerRepositoryProvider);
     return repository.getWorkers(page: params.page, pageSize: params.pageSize);
+  },
+);
+
+// Provider for the departments list
+final departmentsProvider = FutureProvider<List<Department>>(
+  (ref) async {
+    final repository = ref.watch(workerRepositoryProvider);
+    return repository.getDepartments();
   },
 );
