@@ -44,7 +44,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
         
         // Filtro por departamento
         final departmentMatch = _selectedDepartmentFilter == 'Todos' ||
-            worker.department == _selectedDepartmentFilter;
+            worker.departmentName == _selectedDepartmentFilter;
         
         // Filtro por estado
         final statusMatch = _selectedStatusFilter == 'Todos' ||
@@ -546,10 +546,10 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
           rows: _paginatedWorkers.map((worker) {
             return DataRow(
               cells: [
-                DataCell(Text(worker.id)),
+                DataCell(Text(worker.id.toString())),
                 DataCell(Text(worker.fullName)),
                 DataCell(Text(worker.email)),
-                DataCell(Text(worker.department)),
+                DataCell(Text(worker.departmentName)),
                 DataCell(Text(DateFormat('dd/MM/yyyy').format(worker.registrationDate))),
                 DataCell(worker.lastAccess != null
                     ? Text(DateFormat('dd/MM/yyyy').format(worker.lastAccess!))

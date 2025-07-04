@@ -1,10 +1,11 @@
 /// Modelo de datos para los trabajadores
 class Worker {
-  final String id;
+  final int id;
   final String firstName;
   final String lastName;
   final String email;
-  final String department;
+  final int departmentId;
+  final String departmentName;
   final DateTime registrationDate;
   final DateTime? lastAccess;
   final bool isActive;
@@ -14,7 +15,8 @@ class Worker {
     required this.firstName,
     required this.lastName,
     required this.email,
-    required this.department,
+    required this.departmentId,
+    required this.departmentName,
     required this.registrationDate,
     this.lastAccess,
     required this.isActive,

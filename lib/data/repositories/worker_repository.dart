@@ -50,11 +50,12 @@ class WorkerRepository {
       final items = data['data'] as List<dynamic>;
       
       final workers = items.map((item) => Worker(
-        id: item['id'].toString(),
+        id: item['id'] as int,
         firstName: item['firstName'] as String,
         lastName: item['lastName'] as String,
         email: item['email'] as String,
-        department: item['departmentId'].toString(),
+        departmentId: item['departmentId'] as int,
+        departmentName: item['departmentName'] as String,
         registrationDate: DateTime.parse(item['createdAt'] as String),
         lastAccess: item['lastAccessAt'] != null ? DateTime.parse(item['lastAccessAt'] as String) : null,
         isActive: item['status'] == "inactive" ? false : true,
