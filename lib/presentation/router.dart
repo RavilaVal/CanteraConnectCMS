@@ -3,9 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:happy_goal_cms/presentation/screens/login/login_screen.dart';
 import 'package:happy_goal_cms/presentation/screens/dashboard/dashboard_screen.dart';
 import 'package:happy_goal_cms/presentation/screens/mood_analysis/mood_analysis_screen.dart';
-import 'package:happy_goal_cms/presentation/screens/worker_management/worker_management_screen.dart';
 import 'package:happy_goal_cms/presentation/screens/announcements/announcements_screen.dart';
 import 'package:happy_goal_cms/presentation/screens/admin_management/admin_management_screen.dart';
+import 'package:happy_goal_cms/presentation/screens/worker_management/worker_management_wrapper.dart';
 
 /// Router configuration for the application
 final router = GoRouter(
@@ -25,7 +25,7 @@ final router = GoRouter(
     ),
     GoRoute(
       path: '/worker-management',
-      builder: (context, state) => const WorkerManagementScreen(),
+      builder: (context, state) => const WorkerManagementWrapper(),
     ),
     GoRoute(
       path: '/announcements',

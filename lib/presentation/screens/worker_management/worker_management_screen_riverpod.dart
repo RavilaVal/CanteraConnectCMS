@@ -1,0 +1,706 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+
+import '../../../domain/entities/worker.dart';
+import '../../../data/providers/worker_providers.dart';
+
+class WorkerManagementScreen extends ConsumerStatefulWidget {
+  const WorkerManagementScreen({super.key});
+
+  @override
+  ConsumerState<WorkerManagementScreen> createState() => _WorkerManagementScreenState();
+}
+
+class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen> {
+  // Estado para la búsqueda y filtros
+  final TextEditingController _searchController = TextEditingController();
+  String _selectedDepartmentFilter = 'Todos';
+  String _selectedStatusFilter = 'Todos';
+  
+  // Datos de paginación
+  int _currentPage = 1;
+  final int _itemsPerPage = 10;
+  
+  // Datos para la tabla
+  List<Worker> _workers = [];
+  List<Worker> _filteredWorkers = [];
+  
+  @override
+  void initState() {
+    super.initState();
+    // Los datos se cargarán automáticamente en el build con Riverpod
+  }
+  
+  void _applyFilters() {
+    setState(() {
+      _filteredWorkers = _workers.where((worker) {
+        // Filtro de búsqueda por texto
+        final searchMatch = _searchController.text.isEmpty ||
+            worker.fullName.toLowerCase().contains(_searchController.text.toLowerCase()) ||
+            worker.email.toLowerCase().contains(_searchController.text.toLowerCase());
+        
+        // Filtro por departamento
+        final departmentMatch = _selectedDepartmentFilter == 'Todos' ||
+            worker.department == _selectedDepartmentFilter;
+        
+        // Filtro por estado
+        final statusMatch = _selectedStatusFilter == 'Todos' ||
+            (_selectedStatusFilter == 'Activo' && worker.isActive) ||
+            (_selectedStatusFilter == 'Inactivo' && !worker.isActive);
+        
+        return searchMatch && departmentMatch && statusMatch;
+      }).toList();
+    });
+  }
+  
+  // Opciones para filtros
+  final List<String> _departmentOptions = [
+    'Todos',
+    'Administración',
+    'Recursos Humanos',
+    'Operaciones',
+    'Tecnología',
+    'Ventas',
+  ];
+  
+  final List<String> _statusOptions = [
+    'Todos',
+    'Activo',
+    'Inactivo',
+  ];
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+  
+  // Obtener los trabajadores para la página actual
+  List<Worker> get _paginatedWorkers {
+    final startIndex = (_currentPage - 1) * _itemsPerPage;
+    final endIndex = startIndex + _itemsPerPage;
+    
+    if (startIndex >= _filteredWorkers.length) {
+      return [];
+    }
+    
+    return _filteredWorkers.sublist(
+      startIndex, 
+      endIndex > _filteredWorkers.length ? _filteredWorkers.length : endIndex
+    );
+  }
+  
+  // Calcular el número total de páginas
+  int get _totalPages => (_filteredWorkers.length / _itemsPerPage).ceil();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    
+    // Watch the workers provider to get data from API
+    final workersAsync = ref.watch(workersProvider((
+      page: _currentPage, 
+      pageSize: _itemsPerPage
+    )));
+    
+    return Scaffold(
+      body: Row(
+        children: [
+          // Sidebar navigation
+          _buildSidebar(context),
+          
+          // Main content area
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Gestión de Trabajadores',
+                    style: theme.textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 24),
+                  
+                  // Toolbar with search and filters
+                  _buildToolbar(context),
+                  
+                  const SizedBox(height: 24),
+                  
+                  // Workers table with async state handling
+                  Expanded(
+                    child: Card(
+                      elevation: 2,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Table header
+                            Text(
+                              'Trabajadores',
+                              style: theme.textTheme.titleLarge!.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            
+                            const SizedBox(height: 16),
+                            
+                            // Table content with async state handling
+                            Expanded(
+                              child: workersAsync.when(
+                                data: (workers) {
+                                  // When we get data, update the workers list and apply filters
+                                  if (_workers != workers) {
+                                    _workers = workers;
+                                    // Apply filters after getting data
+                                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                                      _applyFilters();
+                                    });
+                                  }
+                                  return _buildWorkersTable(context);
+                                },
+                                loading: () => const Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                                error: (error, stackTrace) => Center(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(
+                                        Icons.error_outline,
+                                        color: Colors.red,
+                                        size: 60,
+                                      ),
+                                      const SizedBox(height: 16),
+                                      Text(
+                                        'Error al cargar los trabajadores',
+                                        style: theme.textTheme.titleMedium,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        error.toString(),
+                                        style: theme.textTheme.bodyMedium,
+                                        textAlign: TextAlign.center,
+                                      ),
+                                      const SizedBox(height: 16),
+                                      ElevatedButton(
+                                        onPressed: () => ref.refresh(workersProvider((
+                                          page: _currentPage,
+                                          pageSize: _itemsPerPage
+                                        ))),
+                                        child: const Text('Reintentar'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            
+                            // Pagination
+                            if (_filteredWorkers.isNotEmpty) ...[  
+                              const SizedBox(height: 16),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    'Mostrando ${_paginatedWorkers.length} de ${_filteredWorkers.length} trabajadores',
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                  const Spacer(),
+                                  _buildPagination(),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildSidebar(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    
+    return Container(
+      width: 280,
+      color: colorScheme.primary,
+      child: Column(
+        children: [
+          // App logo/title
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            alignment: Alignment.center,
+            child: Text(
+              'CanteraConnect',
+              style: GoogleFonts.montserrat(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onPrimary,
+              ),
+            ),
+          ),
+          
+          const Divider(color: Colors.white24, height: 1),
+          
+          // Navigation items
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                _buildNavItem(
+                  context, 
+                  'Dashboard', 
+                  Icons.dashboard_rounded,
+                  onTap: () {
+                    context.go('/dashboard');
+                  },
+                ),
+                _buildNavItem(
+                  context, 
+                  'Análisis de Estados de Ánimo', 
+                  Icons.analytics_rounded,
+                  onTap: () {
+                    context.go('/mood-analysis');
+                  },
+                ),
+                _buildNavItem(
+                  context, 
+                  'Gestión de Trabajadores', 
+                  Icons.people_alt_rounded,
+                  isSelected: true,
+                  onTap: () {},
+                ),
+                _buildNavItem(
+                  context, 
+                  'Tablón de Anuncios', 
+                  Icons.announcement_rounded,
+                  onTap: () {},
+                ),
+                _buildNavItem(
+                  context, 
+                  'Configuración', 
+                  Icons.settings_rounded,
+                  onTap: () {},
+                ),
+                _buildNavItem(
+                  context, 
+                  'Gestión de Administradores', 
+                  Icons.admin_panel_settings_rounded,
+                  onTap: () {
+                    // Navegar a la pantalla de gestión de administradores
+                    context.go('/admin-management');
+                  },
+                ),
+              ],
+            ),
+          ),
+          
+          // User info and logout
+          Container(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                const Divider(color: Colors.white24, height: 1),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: colorScheme.onPrimary.withOpacity(0.2),
+                      radius: 20,
+                      child: Icon(
+                        Icons.person,
+                        color: colorScheme.onPrimary,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Admin Usuario',
+                            style: TextStyle(
+                              color: colorScheme.onPrimary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          Text(
+                            'Administrador',
+                            style: TextStyle(
+                              color: colorScheme.onPrimary.withOpacity(0.7),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: Icon(
+                        Icons.logout_rounded,
+                        color: colorScheme.onPrimary,
+                      ),
+                      onPressed: () {
+                        // Cerrar sesión y navegar a la pantalla de login
+                        context.go('/login');
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildNavItem(
+    BuildContext context, 
+    String title, 
+    IconData icon, 
+    {bool isSelected = false, 
+    required VoidCallback onTap}
+  ) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    
+    return Material(
+      color: isSelected 
+          ? colorScheme.primaryContainer 
+          : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 12,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                color: isSelected 
+                    ? colorScheme.onPrimaryContainer 
+                    : colorScheme.onPrimary,
+                size: 24,
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: isSelected 
+                        ? colorScheme.onPrimaryContainer 
+                        : colorScheme.onPrimary,
+                    fontWeight: isSelected 
+                        ? FontWeight.w600 
+                        : FontWeight.normal,
+                  ),
+                ),
+              ),
+              if (isSelected)
+                Container(
+                  width: 4,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: colorScheme.onPrimaryContainer,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildToolbar(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Primera fila: Botón de añadir y campo de búsqueda
+        Row(
+          children: [
+            // Botón para añadir nuevo trabajador
+            ElevatedButton.icon(
+              onPressed: () {
+                // Implementar la funcionalidad para añadir un nuevo trabajador
+              },
+              icon: const Icon(Icons.person_add_rounded),
+              label: const Text('Añadir Nuevo Trabajador'),
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              ),
+            ),
+            const SizedBox(width: 16),
+            
+            // Campo de búsqueda
+            Expanded(
+              child: TextField(
+                controller: _searchController,
+                decoration: InputDecoration(
+                  hintText: 'Buscar por nombre, email...',
+                  prefixIcon: const Icon(Icons.search),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                onChanged: (value) {
+                  _applyFilters();
+                },
+              ),
+            ),
+          ],
+        ),
+        
+        const SizedBox(height: 12),
+        
+        // Segunda fila: Filtros
+        Row(
+          children: [
+            const Text('Filtros:', style: TextStyle(fontWeight: FontWeight.w500)),
+            const SizedBox(width: 16),
+            
+            // Filtro de departamento
+            DropdownButton<String>(
+              value: _selectedDepartmentFilter,
+              hint: const Text('Departamento'),
+              items: _departmentOptions.map((String value) {
+                return DropdownMenuItem<String>(
+                  value: value,
+                  child: Text(value),
+                );
+              }).toList(),
+              onChanged: (newValue) {
+                setState(() {
+                  _selectedDepartmentFilter = newValue!;
+                  _applyFilters();
+                });
+              },
+            ),
+            const SizedBox(width: 24),
+            
+            // Filtro de estado
+            DropdownButton<String>(
+              value: _selectedStatusFilter,
+              hint: const Text('Estado'),
+              items: _statusOptions.map((String value) {
+                return DropdownMenuItem<String>(
+                  value: value,
+                  child: Text(value),
+                );
+              }).toList(),
+              onChanged: (newValue) {
+                setState(() {
+                  _selectedStatusFilter = newValue!;
+                  _applyFilters();
+                });
+              },
+            ),
+            
+            const Spacer(),
+            
+            // Contador de resultados
+            Text(
+              'Total: ${_filteredWorkers.length} trabajadores',
+              style: const TextStyle(fontStyle: FontStyle.italic),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+  
+  Widget _buildWorkersTable(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: SingleChildScrollView(
+        child: DataTable(
+          headingRowColor: MaterialStateProperty.all(
+            Theme.of(context).colorScheme.surfaceVariant,
+          ),
+          columns: const [
+            DataColumn(label: Text('ID')),
+            DataColumn(label: Text('Nombre Completo')),
+            DataColumn(label: Text('Correo Electrónico')),
+            DataColumn(label: Text('Departamento')),
+            DataColumn(label: Text('Fecha de Registro')),
+            DataColumn(label: Text('Último Acceso')),
+            DataColumn(label: Text('Estado')),
+            DataColumn(label: Text('Acciones')),
+          ],
+          rows: _paginatedWorkers.map((worker) {
+            return DataRow(
+              cells: [
+                DataCell(Text(worker.id)),
+                DataCell(Text(worker.fullName)),
+                DataCell(Text(worker.email)),
+                DataCell(Text(worker.department)),
+                DataCell(Text(DateFormat('dd/MM/yyyy').format(worker.registrationDate))),
+                DataCell(worker.lastAccess != null
+                    ? Text(DateFormat('dd/MM/yyyy').format(worker.lastAccess!))
+                    : const Text('Nunca', style: TextStyle(fontStyle: FontStyle.italic))),
+                DataCell(_buildStatusBadge(worker.isActive)),
+                DataCell(_buildActionButtons(context, worker)),
+              ],
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildPagination() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: _currentPage > 1
+              ? () {
+                  setState(() {
+                    _currentPage--;
+                  });
+                }
+              : null,
+        ),
+        const SizedBox(width: 16),
+        ..._buildPageNumbers(),
+        const SizedBox(width: 16),
+        IconButton(
+          icon: const Icon(Icons.arrow_forward),
+          onPressed: _currentPage < _totalPages
+              ? () {
+                  setState(() {
+                    _currentPage++;
+                  });
+                }
+              : null,
+        ),
+      ],
+    );
+  }
+  
+  // Construir los números de página para la paginación
+  List<Widget> _buildPageNumbers() {
+    final List<Widget> pageNumbers = [];
+    
+    // Mostrar un número limitado de páginas para evitar sobrecarga
+    final int startPage = _currentPage > 2 ? _currentPage - 2 : 1;
+    final int endPage = startPage + 4 > _totalPages ? _totalPages : startPage + 4;
+    
+    for (int i = startPage; i <= endPage; i++) {
+      pageNumbers.add(
+        InkWell(
+          onTap: () {
+            setState(() {
+              _currentPage = i;
+            });
+          },
+          child: Container(
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: i == _currentPage ? Theme.of(context).colorScheme.primary : null,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text(
+              '$i',
+              style: TextStyle(
+                color: i == _currentPage ? Theme.of(context).colorScheme.onPrimary : null,
+                fontWeight: i == _currentPage ? FontWeight.bold : null,
+              ),
+            ),
+          ),
+        ),
+      );
+      
+      if (i < endPage) {
+        pageNumbers.add(const SizedBox(width: 8));
+      }
+    }
+    
+    return pageNumbers;
+  }
+  
+  // Construir el indicador de estado (activo/inactivo)
+  Widget _buildStatusBadge(bool isActive) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: isActive ? Colors.green.withOpacity(0.2) : Colors.red.withOpacity(0.2),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        isActive ? 'Activo' : 'Inactivo',
+        style: TextStyle(
+          color: isActive ? Colors.green.shade800 : Colors.red.shade800,
+          fontWeight: FontWeight.w500,
+          fontSize: 12,
+        ),
+      ),
+    );
+  }
+  
+  // Construir los botones de acción para cada fila
+  Widget _buildActionButtons(BuildContext context, Worker worker) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Botón de editar
+        IconButton(
+          icon: const Icon(Icons.edit_outlined, size: 20),
+          tooltip: 'Editar',
+          onPressed: () {
+            // Implementar la edición de trabajador
+          },
+        ),
+        
+        // Botón de activar/desactivar
+        IconButton(
+          icon: Icon(
+            worker.isActive ? Icons.person_off_outlined : Icons.person_outlined,
+            size: 20,
+          ),
+          tooltip: worker.isActive ? 'Desactivar' : 'Activar',
+          onPressed: () {
+            // Implementar la activación/desactivación de trabajador
+          },
+        ),
+        
+        // Botón de eliminar
+        IconButton(
+          icon: const Icon(Icons.delete_outline, size: 20),
+          tooltip: 'Eliminar',
+          onPressed: () {
+            // Implementar la eliminación de trabajador
+          },
+        ),
+        
+        // Botón de restablecer contraseña
+        IconButton(
+          icon: const Icon(Icons.key_outlined, size: 20),
+          tooltip: 'Restablecer contraseña',
+          onPressed: () {
+            // Implementar el restablecimiento de contraseña
+          },
+        ),
+      ],
+    );
+  }
+}

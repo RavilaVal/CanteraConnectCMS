@@ -1,0 +1,24 @@
+/// Modelo de datos para los trabajadores
+class Worker {
+  final String id;
+  final String firstName;
+  final String lastName;
+  final String email;
+  final String department;
+  final DateTime registrationDate;
+  final DateTime? lastAccess;
+  final bool isActive;
+
+  Worker({
+    required this.id,
+    required this.firstName,
+    required this.lastName,
+    required this.email,
+    required this.department,
+    required this.registrationDate,
+    this.lastAccess,
+    required this.isActive,
+  });
+
+  String get fullName => '$firstName $lastName';
+}
