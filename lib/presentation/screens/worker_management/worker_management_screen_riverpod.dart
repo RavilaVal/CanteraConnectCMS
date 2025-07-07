@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-
 import '../../../domain/entities/worker.dart';
 import '../../../domain/entities/department.dart';
 import '../../../data/providers/worker_providers.dart';
@@ -28,6 +27,14 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
   // Datos para la tabla
   List<Worker> _workers = [];
   List<Worker> _filteredWorkers = [];
+  
+  // Controladores para el formulario de nuevo trabajador
+  final TextEditingController _firstNameController = TextEditingController();
+  final TextEditingController _lastNameController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  bool _autogeneratePassword = true;
+  int? _selectedDepartmentId;
   
   @override
   void initState() {
@@ -67,6 +74,10 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
   @override
   void dispose() {
     _searchController.dispose();
+    _firstNameController.dispose();
+    _lastNameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
   
@@ -431,7 +442,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
             // Botón para añadir nuevo trabajador
             ElevatedButton.icon(
               onPressed: () {
-                // Implementar la funcionalidad para añadir un nuevo trabajador
+                _showAddWorkerModal(context);
               },
               icon: const Icon(Icons.person_add_rounded),
               label: const Text('Añadir Nuevo Trabajador'),
@@ -729,6 +740,202 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
           },
         ),
       ],
+    );
+  }
+  
+  // Modal para añadir un nuevo trabajador
+  void _showAddWorkerModal(BuildContext context) {
+    // Limpiar los controladores
+    _firstNameController.clear();
+    _lastNameController.clear();
+    _emailController.clear();
+    _passwordController.clear();
+    _autogeneratePassword = true;
+    _selectedDepartmentId = null;
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Añadir Nuevo Trabajador'),
+        content: SingleChildScrollView(
+          child: SizedBox(
+            width: 500,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Nombre
+                TextField(
+                  controller: _firstNameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre',
+                    hintText: 'Ingrese el nombre',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                
+                // Apellido
+                TextField(
+                  controller: _lastNameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Apellido',
+                    hintText: 'Ingrese el apellido',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                
+                // Email
+                TextField(
+                  controller: _emailController,
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    hintText: 'Ingrese el email',
+                  ),
+                  keyboardType: TextInputType.emailAddress,
+                ),
+                const SizedBox(height: 16),
+                
+                // Departamento
+                Consumer(
+                  builder: (context, ref, child) {
+                    final departmentsAsync = ref.watch(departmentsProvider);
+                    
+                    return departmentsAsync.when(
+                      data: (departments) {
+                        return DropdownButtonFormField<int>(
+                          decoration: const InputDecoration(
+                            labelText: 'Departamento',
+                            hintText: 'Seleccione un departamento',
+                          ),
+                          value: _selectedDepartmentId,
+                          items: departments.map((department) {
+                            return DropdownMenuItem<int>(
+                              value: department.id,
+                              child: Text(department.name),
+                            );
+                          }).toList(),
+                          onChanged: (value) {
+                            setState(() {
+                              _selectedDepartmentId = value;
+                            });
+                          },
+                        );
+                      },
+                      loading: () => const CircularProgressIndicator(),
+                      error: (error, stack) => Text('Error: $error'),
+                    );
+                  },
+                ),
+                const SizedBox(height: 16),
+                
+                // Autogenerar contraseña
+                StatefulBuilder(
+                  builder: (context, setState) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Checkbox(
+                              value: _autogeneratePassword,
+                              onChanged: (value) {
+                                setState(() {
+                                  _autogeneratePassword = value ?? true;
+                                });
+                              },
+                            ),
+                            const Text('Autogenerar contraseña'),
+                          ],
+                        ),
+                        if (!_autogeneratePassword) ...[  
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: _passwordController,
+                            decoration: const InputDecoration(
+                              labelText: 'Contraseña',
+                              hintText: 'Ingrese la contraseña',
+                            ),
+                            obscureText: true,
+                          ),
+                        ],
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancelar'),
+          ),
+          Consumer(
+            builder: (context, ref, child) {
+              return ElevatedButton(
+                onPressed: () async {
+                  // Validar campos
+                  if (_firstNameController.text.isEmpty ||
+                      _lastNameController.text.isEmpty ||
+                      _emailController.text.isEmpty ||
+                      _selectedDepartmentId == null ||
+                      (!_autogeneratePassword && _passwordController.text.isEmpty)) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Por favor complete todos los campos')),
+                    );
+                    return;
+                  }
+                  
+                  // Mostrar indicador de carga
+                  showDialog(
+                    context: context,
+                    barrierDismissible: false,
+                    builder: (context) => const Center(child: CircularProgressIndicator()),
+                  );
+                  
+                  try {
+                    // Llamar al provider para añadir el trabajador
+                    final addWorker = ref.read(addWorkerProvider);
+                    await addWorker(
+                      firstName: _firstNameController.text,
+                      lastName: _lastNameController.text,
+                      email: _emailController.text,
+                      autogeneratePassword: _autogeneratePassword,
+                      password: _autogeneratePassword ? null : _passwordController.text,
+                      departmentId: _selectedDepartmentId!,
+                    );
+                    
+                    // Cerrar el diálogo de carga
+                    Navigator.of(context).pop();
+                    
+                    // Cerrar el modal
+                    Navigator.of(context).pop();
+                    
+                    // Mostrar mensaje de éxito
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Trabajador añadido con éxito')),
+                    );
+                    
+                    // Actualizar la lista de trabajadores
+                    ref.invalidate(workersProvider);
+                    
+                  } catch (e) {
+                    // Cerrar el diálogo de carga
+                    Navigator.of(context).pop();
+                    
+                    // Mostrar mensaje de error
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Error al añadir trabajador: $e')),
+                    );
+                  }
+                },
+                child: const Text('Guardar'),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }

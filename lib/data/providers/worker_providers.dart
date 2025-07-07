@@ -23,3 +23,35 @@ final departmentsProvider = FutureProvider<List<Department>>(
     return repository.getDepartments();
   },
 );
+
+// Provider for adding a new worker
+final addWorkerProvider = Provider<Future<Map<String, dynamic>> Function({
+  required String firstName,
+  required String lastName,
+  required String email,
+  required bool autogeneratePassword,
+  String? password,
+  required int departmentId,
+})>(
+  (ref) {
+    final repository = ref.watch(workerRepositoryProvider);
+    
+    return ({
+      required String firstName,
+      required String lastName,
+      required String email,
+      required bool autogeneratePassword,
+      String? password,
+      required int departmentId,
+    }) async {
+      return repository.addWorker(
+        firstName: firstName,
+        lastName: lastName,
+        email: email,
+        autogeneratePassword: autogeneratePassword,
+        password: password,
+        departmentId: departmentId,
+      );
+    };
+  },
+);
