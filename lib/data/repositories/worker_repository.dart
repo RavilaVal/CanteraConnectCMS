@@ -181,4 +181,63 @@ class WorkerRepository {
       rethrow; // Rethrow to let the caller handle the error
     }
   }
+
+  /// Updates an existing worker's information
+  /// 
+  /// Makes a PUT request to the API with the worker's updated information
+  Future<Map<String, dynamic>> updateWorker({
+    required int id,
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String status,
+    required int departmentId,
+  }) async {
+    try {
+      developer.log('Updating worker with ID: $id', name: 'WorkerRepository');
+      
+      // Get the authentication token from secure storage
+      final token = await _secureStorage.read(key: 'auth_token');
+      
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+      
+      developer.log('Retrieved auth token for update worker API call', name: 'WorkerRepository');
+      
+      // Prepare request body as JSON
+      final Map<String, dynamic> requestBody = {
+        'firstName': firstName,
+        'lastName': lastName,
+        'email': email,
+        'status': status,
+        'departmentId': departmentId,
+      };
+      
+      developer.log('Sending updated worker data as JSON: ${requestBody.toString()}', name: 'WorkerRepository');
+      
+      // Make the PUT API call with the token as Bearer token and JSON data
+      final response = await _dio.put(
+        'https://api-cantera-connect.canteradigital.io/api/User/cms/$id',
+        data: requestBody,
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          contentType: Headers.jsonContentType,
+          responseType: ResponseType.json,
+        ),
+      );
+      
+      developer.log('Update worker API response status: ${response.statusCode}', name: 'WorkerRepository');
+      developer.log('Update worker API response data: ${response.data}', name: 'WorkerRepository');
+      
+      return response.data;
+    } catch (e) {
+      developer.log('Error updating worker: ${e.toString()}', name: 'WorkerRepository', error: e);
+      rethrow; // Rethrow to let the caller handle the error
+    }
+  }
 }

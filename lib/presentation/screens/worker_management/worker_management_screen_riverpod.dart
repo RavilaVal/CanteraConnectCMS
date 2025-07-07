@@ -4,7 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../domain/entities/worker.dart';
-import '../../../domain/entities/department.dart';
 import '../../../data/providers/worker_providers.dart';
 
 class WorkerManagementScreen extends ConsumerStatefulWidget {
@@ -35,6 +34,12 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
   final TextEditingController _passwordController = TextEditingController();
   bool _autogeneratePassword = true;
   int? _selectedDepartmentId;
+  
+  // Controladores para el formulario de edición de trabajador
+  final TextEditingController _editFirstNameController = TextEditingController();
+  final TextEditingController _editLastNameController = TextEditingController();
+  final TextEditingController _editEmailController = TextEditingController();
+  int? _editSelectedDepartmentId;
   
   @override
   void initState() {
@@ -78,6 +83,9 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
     _lastNameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _editFirstNameController.dispose();
+    _editLastNameController.dispose();
+    _editEmailController.dispose();
     super.dispose();
   }
   
@@ -706,7 +714,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
           icon: const Icon(Icons.edit_outlined, size: 20),
           tooltip: 'Editar',
           onPressed: () {
-            // Implementar la edición de trabajador
+            _showEditWorkerModal(context, worker);
           },
         ),
         
@@ -927,6 +935,160 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                     // Mostrar mensaje de error
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text('Error al añadir trabajador: $e')),
+                    );
+                  }
+                },
+                child: const Text('Guardar'),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+  
+  // Modal para editar un trabajador existente
+  void _showEditWorkerModal(BuildContext context, Worker worker) {
+    // Inicializar los controladores con los datos del trabajador
+    _editFirstNameController.text = worker.firstName;
+    _editLastNameController.text = worker.lastName;
+    _editEmailController.text = worker.email;
+    _editSelectedDepartmentId = worker.departmentId;
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Editar Trabajador'),
+        content: SizedBox(
+          width: 400,
+          child: SingleChildScrollView(
+            child: Consumer(
+              builder: (context, ref, child) {
+                // Obtener la lista de departamentos
+                final departmentsAsync = ref.watch(departmentsProvider);
+                
+                return departmentsAsync.when(
+                  data: (departments) {
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TextField(
+                          controller: _editFirstNameController,
+                          decoration: const InputDecoration(
+                            labelText: 'Nombre',
+                            hintText: 'Ingrese el nombre',
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: _editLastNameController,
+                          decoration: const InputDecoration(
+                            labelText: 'Apellido',
+                            hintText: 'Ingrese el apellido',
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: _editEmailController,
+                          decoration: const InputDecoration(
+                            labelText: 'Correo electrónico',
+                            hintText: 'Ingrese el correo electrónico',
+                          ),
+                          keyboardType: TextInputType.emailAddress,
+                        ),
+                        const SizedBox(height: 16),
+                        DropdownButtonFormField<int>(
+                          decoration: const InputDecoration(
+                            labelText: 'Departamento',
+                            hintText: 'Seleccione un departamento',
+                          ),
+                          value: _editSelectedDepartmentId,
+                          items: departments.map((department) {
+                            return DropdownMenuItem<int>(
+                              value: department.id,
+                              child: Text(department.name),
+                            );
+                          }).toList(),
+                          onChanged: (value) {
+                            setState(() {
+                              _editSelectedDepartmentId = value;
+                            });
+                          },
+                        ),
+                      ],
+                    );
+                  },
+                  loading: () => const Center(child: CircularProgressIndicator()),
+                  error: (error, stack) => Text('Error al cargar departamentos: $error'),
+                );
+              },
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancelar'),
+          ),
+          Consumer(
+            builder: (context, ref, child) {
+              return ElevatedButton(
+                onPressed: () async {
+                  // Validar campos
+                  if (_editFirstNameController.text.isEmpty ||
+                      _editLastNameController.text.isEmpty ||
+                      _editEmailController.text.isEmpty ||
+                      _editSelectedDepartmentId == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Por favor complete todos los campos')),
+                    );
+                    return;
+                  }
+                  
+                  // Mostrar indicador de carga
+                  showDialog(
+                    context: context,
+                    barrierDismissible: false,
+                    builder: (context) => const Center(child: CircularProgressIndicator()),
+                  );
+                  
+                  try {
+                    // Determinar el status a enviar basado en isActive
+                    final status = worker.isActive ? 'active' : 'inactive';
+                    
+                    // Llamar al provider para actualizar el trabajador
+                    final updateWorker = ref.read(updateWorkerProvider);
+                    await updateWorker(
+                      id: worker.id,
+                      firstName: _editFirstNameController.text,
+                      lastName: _editLastNameController.text,
+                      email: _editEmailController.text,
+                      status: status,
+                      departmentId: _editSelectedDepartmentId!,
+                    );
+                    
+                    // Cerrar el diálogo de carga
+                    Navigator.of(context).pop();
+                    
+                    // Cerrar el modal
+                    Navigator.of(context).pop();
+                    
+                    // Mostrar mensaje de éxito
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Trabajador actualizado con éxito')),
+                    );
+                    
+                    // Actualizar la lista de trabajadores
+                    ref.invalidate(workersProvider);
+                    
+                  } catch (e) {
+                    // Cerrar el diálogo de carga
+                    Navigator.of(context).pop();
+                    
+                    // Mostrar mensaje de error
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Error al actualizar trabajador: $e')),
                     );
                   }
                 },

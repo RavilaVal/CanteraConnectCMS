@@ -55,3 +55,35 @@ final addWorkerProvider = Provider<Future<Map<String, dynamic>> Function({
     };
   },
 );
+
+// Provider for updating an existing worker
+final updateWorkerProvider = Provider<Future<Map<String, dynamic>> Function({
+  required int id,
+  required String firstName,
+  required String lastName,
+  required String email,
+  required String status,
+  required int departmentId,
+})>(
+  (ref) {
+    final repository = ref.watch(workerRepositoryProvider);
+    
+    return ({
+      required int id,
+      required String firstName,
+      required String lastName,
+      required String email,
+      required String status,
+      required int departmentId,
+    }) async {
+      return repository.updateWorker(
+        id: id,
+        firstName: firstName,
+        lastName: lastName,
+        email: email,
+        status: status,
+        departmentId: departmentId,
+      );
+    };
+  },
+);
