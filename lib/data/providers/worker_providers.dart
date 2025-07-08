@@ -87,3 +87,18 @@ final updateWorkerProvider = Provider<Future<Map<String, dynamic>> Function({
     };
   },
 );
+
+// Provider for deleting a worker
+final deleteWorkerProvider = Provider<Future<Map<String, dynamic>> Function({
+  required int id,
+})>(
+  (ref) {
+    final repository = ref.watch(workerRepositoryProvider);
+    
+    return ({
+      required int id,
+    }) async {
+      return repository.deleteWorker(id: id);
+    };
+  },
+);

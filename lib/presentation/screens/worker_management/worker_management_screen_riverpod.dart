@@ -737,7 +737,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
           icon: const Icon(Icons.delete_outline, size: 20),
           tooltip: 'Eliminar',
           onPressed: () {
-            // Implementar la eliminación de trabajador
+            _showDeleteWorkerConfirmation(context, worker);
           },
         ),
         
@@ -1246,6 +1246,95 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
       // Mostrar mensaje de error
       scaffoldMessenger.showSnackBar(
         SnackBar(content: Text('Error al actualizar trabajador: $e')),
+      );
+    }
+  }
+  
+  // Mostrar diálogo de confirmación para eliminar un trabajador
+  void _showDeleteWorkerConfirmation(BuildContext context, Worker worker) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirmar eliminación'),
+        content: Text(
+          '¿Está seguro que desea eliminar al trabajador ${worker.fullName}? Esta acción no se puede deshacer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              // Cerrar el diálogo de confirmación
+              Navigator.of(dialogContext).pop();
+              
+              // Ejecutar la eliminación en un método separado
+              _executeWorkerDeletion(context, worker);
+            },
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  // Método separado para ejecutar la eliminación del trabajador
+  Future<void> _executeWorkerDeletion(BuildContext context, Worker worker) async {
+    // Guardar una referencia al BuildContext original
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    
+    // Crear un notificador para controlar el estado de carga
+    final isLoading = ValueNotifier<bool>(true);
+    
+    // Capturar la referencia a Riverpod antes de cualquier operación asíncrona
+    final deleteWorkerFunction = ref.read(deleteWorkerProvider);
+    final workersProviderRef = workersProvider;
+    
+    // Mostrar indicador de carga
+    _showLoadingDialog(context, isLoading: isLoading);
+    
+    try {
+      // Llamar a la función de eliminación
+      await deleteWorkerFunction(
+        id: worker.id,
+      );
+      
+      // Marcar que ya no está cargando para cerrar el diálogo
+      isLoading.value = false;
+      
+      // Mostrar mensaje de éxito
+      scaffoldMessenger.showSnackBar(
+        const SnackBar(content: Text('Trabajador eliminado con éxito')),
+      );
+      
+      // Actualizar la lista de trabajadores de forma segura
+      if (mounted) {
+        setState(() {
+          // Eliminar el trabajador de la lista local para una actualización inmediata
+          _workers.removeWhere((w) => w.id == worker.id);
+          _filteredWorkers.removeWhere((w) => w.id == worker.id);
+        });
+        
+        // Invalidar el provider para forzar una recarga de forma segura
+        Future.microtask(() {
+          if (mounted) {
+            ref.invalidate(workersProviderRef);
+          }
+        });
+      }
+      
+    } catch (e) {
+      // Marcar que ya no está cargando para cerrar el diálogo
+      isLoading.value = false;
+      
+      // Mostrar mensaje de error
+      scaffoldMessenger.showSnackBar(
+        SnackBar(content: Text('Error al eliminar trabajador: $e')),
       );
     }
   }

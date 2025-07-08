@@ -240,4 +240,44 @@ class WorkerRepository {
       rethrow; // Rethrow to let the caller handle the error
     }
   }
+
+  /// Deletes a worker from the system
+  /// 
+  /// Makes a DELETE request to the API with the worker's ID
+  Future<Map<String, dynamic>> deleteWorker({required int id}) async {
+    try {
+      developer.log('Deleting worker with ID: $id', name: 'WorkerRepository');
+      
+      // Get the authentication token from secure storage
+      final token = await _secureStorage.read(key: 'auth_token');
+      
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+      
+      developer.log('Retrieved auth token for delete worker API call', name: 'WorkerRepository');
+      
+      // Make the DELETE API call with the token as Bearer token
+      final response = await _dio.delete(
+        'https://api-cantera-connect.canteradigital.io/api/User/cms/$id',
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          contentType: Headers.jsonContentType,
+          responseType: ResponseType.json,
+        ),
+      );
+      
+      developer.log('Delete worker API response status: ${response.statusCode}', name: 'WorkerRepository');
+      developer.log('Delete worker API response data: ${response.data}', name: 'WorkerRepository');
+      
+      return response.data;
+    } catch (e) {
+      developer.log('Error deleting worker: ${e.toString()}', name: 'WorkerRepository', error: e);
+      rethrow; // Rethrow to let the caller handle the error
+    }
+  }
 }
