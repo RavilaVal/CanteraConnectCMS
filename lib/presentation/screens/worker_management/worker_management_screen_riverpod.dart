@@ -107,6 +107,8 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
   // Calcular el número total de páginas
   int get _totalPages => (_filteredWorkers.length / _itemsPerPage).ceil();
 
+
+  
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -726,7 +728,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
           ),
           tooltip: worker.isActive ? 'Desactivar' : 'Activar',
           onPressed: () {
-            // Implementar la activación/desactivación de trabajador
+            _toggleWorkerStatus(context, worker);
           },
         ),
         
@@ -947,7 +949,126 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
     );
   }
   
-  // Modal para editar un trabajador existente
+  // Helper para mostrar un diálogo de carga que se cierra automáticamente
+  void _showLoadingDialog(BuildContext context, {required ValueNotifier<bool> isLoading}) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return ValueListenableBuilder<bool>(
+            valueListenable: isLoading,
+            builder: (context, isLoadingValue, _) {
+              if (!isLoadingValue && Navigator.canPop(dialogContext)) {
+                // Cerrar el diálogo automáticamente cuando isLoading cambia a false
+                Future.microtask(() => Navigator.of(dialogContext).pop());
+                return const SizedBox.shrink();
+              }
+              return const Center(child: CircularProgressIndicator());
+            },
+          );
+        },
+      ),
+    );
+  }
+  
+  void _toggleWorkerStatus(BuildContext context, Worker worker) {
+    // Mostrar diálogo de confirmación
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(worker.isActive ? 'Desactivar Trabajador' : 'Activar Trabajador'),
+        content: Text(
+          worker.isActive 
+            ? '¿Está seguro que desea desactivar a ${worker.fullName}?'
+            : '¿Está seguro que desea activar a ${worker.fullName}?'
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              // Cerrar el diálogo de confirmación
+              Navigator.of(dialogContext).pop();
+              
+              // Ejecutar la actualización en un método separado para evitar problemas con el contexto
+              _executeWorkerStatusUpdate(context, worker);
+            },
+            child: Text(worker.isActive ? 'Desactivar' : 'Activar'),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  // Método separado para ejecutar la actualización del estado del trabajador
+  Future<void> _executeWorkerStatusUpdate(BuildContext context, Worker worker) async {
+    // Guardar una referencia al BuildContext original
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    
+    // Crear un notificador para controlar el estado de carga
+    final isLoading = ValueNotifier<bool>(true);
+    
+    // Capturar la referencia a Riverpod antes de cualquier operación asíncrona
+    final updateWorkerFunction = ref.read(updateWorkerProvider);
+    final workersProviderRef = workersProvider;
+    
+    // Mostrar indicador de carga
+    _showLoadingDialog(context, isLoading: isLoading);
+    
+    try {
+      // Determinar el nuevo status (inverso al actual)
+      final newStatus = worker.isActive ? 'inactive' : 'active';
+      
+      // Llamar a la función de actualización
+      await updateWorkerFunction(
+        id: worker.id,
+        firstName: worker.firstName,
+        lastName: worker.lastName,
+        email: worker.email,
+        status: newStatus,
+        departmentId: worker.departmentId,
+      );
+      
+      // Marcar que ya no está cargando para cerrar el diálogo
+      isLoading.value = false;
+      
+      // Mostrar mensaje de éxito
+      scaffoldMessenger.showSnackBar(
+        SnackBar(content: Text(
+          worker.isActive 
+            ? 'Trabajador desactivado con éxito'
+            : 'Trabajador activado con éxito'
+        )),
+      );
+      
+      // Actualizar la lista de trabajadores de forma segura
+      if (mounted) {
+        setState(() {
+          // No es necesario hacer nada aquí, solo forzar un rebuild
+        });
+        
+        // Invalidar el provider para forzar una recarga de forma segura
+        Future.microtask(() {
+          if (mounted) {
+            ref.invalidate(workersProviderRef);
+          }
+        });
+      }
+      
+    } catch (e) {
+      // Marcar que ya no está cargando para cerrar el diálogo
+      isLoading.value = false;
+      
+      // Mostrar mensaje de error
+      scaffoldMessenger.showSnackBar(
+        SnackBar(content: Text('Error al actualizar estado del trabajador: $e')),
+      );
+    }
+  }
+
   void _showEditWorkerModal(BuildContext context, Worker worker) {
     // Inicializar los controladores con los datos del trabajador
     _editFirstNameController.text = worker.firstName;
@@ -957,15 +1078,15 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
     
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Editar Trabajador'),
         content: SizedBox(
           width: 400,
           child: SingleChildScrollView(
             child: Consumer(
-              builder: (context, ref, child) {
+              builder: (_, consumerRef, __) {
                 // Obtener la lista de departamentos
-                final departmentsAsync = ref.watch(departmentsProvider);
+                final departmentsAsync = consumerRef.watch(departmentsProvider);
                 
                 return departmentsAsync.when(
                   data: (departments) {
@@ -998,22 +1119,26 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                           keyboardType: TextInputType.emailAddress,
                         ),
                         const SizedBox(height: 16),
-                        DropdownButtonFormField<int>(
-                          decoration: const InputDecoration(
-                            labelText: 'Departamento',
-                            hintText: 'Seleccione un departamento',
-                          ),
-                          value: _editSelectedDepartmentId,
-                          items: departments.map((department) {
-                            return DropdownMenuItem<int>(
-                              value: department.id,
-                              child: Text(department.name),
+                        StatefulBuilder(
+                          builder: (context, setDropdownState) {
+                            return DropdownButtonFormField<int>(
+                              decoration: const InputDecoration(
+                                labelText: 'Departamento',
+                                hintText: 'Seleccione un departamento',
+                              ),
+                              value: _editSelectedDepartmentId,
+                              items: departments.map((department) {
+                                return DropdownMenuItem<int>(
+                                  value: department.id,
+                                  child: Text(department.name),
+                                );
+                              }).toList(),
+                              onChanged: (value) {
+                                setDropdownState(() {
+                                  _editSelectedDepartmentId = value;
+                                });
+                              },
                             );
-                          }).toList(),
-                          onChanged: (value) {
-                            setState(() {
-                              _editSelectedDepartmentId = value;
-                            });
                           },
                         ),
                       ],
@@ -1028,76 +1153,100 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('Cancelar'),
           ),
-          Consumer(
-            builder: (context, ref, child) {
-              return ElevatedButton(
-                onPressed: () async {
-                  // Validar campos
-                  if (_editFirstNameController.text.isEmpty ||
-                      _editLastNameController.text.isEmpty ||
-                      _editEmailController.text.isEmpty ||
-                      _editSelectedDepartmentId == null) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Por favor complete todos los campos')),
-                    );
-                    return;
-                  }
-                  
-                  // Mostrar indicador de carga
-                  showDialog(
-                    context: context,
-                    barrierDismissible: false,
-                    builder: (context) => const Center(child: CircularProgressIndicator()),
-                  );
-                  
-                  try {
-                    // Determinar el status a enviar basado en isActive
-                    final status = worker.isActive ? 'active' : 'inactive';
-                    
-                    // Llamar al provider para actualizar el trabajador
-                    final updateWorker = ref.read(updateWorkerProvider);
-                    await updateWorker(
-                      id: worker.id,
-                      firstName: _editFirstNameController.text,
-                      lastName: _editLastNameController.text,
-                      email: _editEmailController.text,
-                      status: status,
-                      departmentId: _editSelectedDepartmentId!,
-                    );
-                    
-                    // Cerrar el diálogo de carga
-                    Navigator.of(context).pop();
-                    
-                    // Cerrar el modal
-                    Navigator.of(context).pop();
-                    
-                    // Mostrar mensaje de éxito
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Trabajador actualizado con éxito')),
-                    );
-                    
-                    // Actualizar la lista de trabajadores
-                    ref.invalidate(workersProvider);
-                    
-                  } catch (e) {
-                    // Cerrar el diálogo de carga
-                    Navigator.of(context).pop();
-                    
-                    // Mostrar mensaje de error
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Error al actualizar trabajador: $e')),
-                    );
-                  }
-                },
-                child: const Text('Guardar'),
-              );
+          ElevatedButton(
+            onPressed: () {
+              // Validar campos
+              if (_editFirstNameController.text.isEmpty ||
+                  _editLastNameController.text.isEmpty ||
+                  _editEmailController.text.isEmpty ||
+                  _editSelectedDepartmentId == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Por favor complete todos los campos')),
+                );
+                return;
+              }
+              
+              // Cerrar el modal de edición
+              Navigator.of(dialogContext).pop();
+              
+              // Ejecutar la actualización en un método separado para evitar problemas con el contexto
+              _executeWorkerUpdate(context, worker);
             },
+            child: const Text('Guardar'),
           ),
         ],
       ),
     );
+  }
+  
+  // Método separado para ejecutar la actualización del trabajador
+  Future<void> _executeWorkerUpdate(BuildContext context, Worker worker) async {
+    // Guardar una referencia al BuildContext original
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    
+    // Crear un notificador para controlar el estado de carga
+    final isLoading = ValueNotifier<bool>(true);
+    
+    // Capturar la referencia a Riverpod antes de cualquier operación asíncrona
+    final updateWorkerFunction = ref.read(updateWorkerProvider);
+    final workersProviderRef = workersProvider;
+    
+    // Guardar los valores de los controladores antes de operaciones asíncronas
+    final firstName = _editFirstNameController.text;
+    final lastName = _editLastNameController.text;
+    final email = _editEmailController.text;
+    final departmentId = _editSelectedDepartmentId!;
+    
+    // Mostrar indicador de carga
+    _showLoadingDialog(context, isLoading: isLoading);
+    
+    try {
+      // Determinar el status a enviar basado en isActive
+      final status = worker.isActive ? 'active' : 'inactive';
+      
+      // Llamar a la función de actualización
+      await updateWorkerFunction(
+        id: worker.id,
+        firstName: firstName,
+        lastName: lastName,
+        email: email,
+        status: status,
+        departmentId: departmentId,
+      );
+      
+      // Marcar que ya no está cargando para cerrar el diálogo
+      isLoading.value = false;
+      
+      // Mostrar mensaje de éxito
+      scaffoldMessenger.showSnackBar(
+        const SnackBar(content: Text('Trabajador actualizado con éxito')),
+      );
+      
+      // Actualizar la lista de trabajadores de forma segura
+      if (mounted) {
+        setState(() {
+          // No es necesario hacer nada aquí, solo forzar un rebuild
+        });
+        
+        // Invalidar el provider para forzar una recarga de forma segura
+        Future.microtask(() {
+          if (mounted) {
+            ref.invalidate(workersProviderRef);
+          }
+        });
+      }
+      
+    } catch (e) {
+      // Marcar que ya no está cargando para cerrar el diálogo
+      isLoading.value = false;
+      
+      // Mostrar mensaje de error
+      scaffoldMessenger.showSnackBar(
+        SnackBar(content: Text('Error al actualizar trabajador: $e')),
+      );
+    }
   }
 }
