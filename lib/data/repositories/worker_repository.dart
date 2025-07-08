@@ -280,4 +280,61 @@ class WorkerRepository {
       rethrow; // Rethrow to let the caller handle the error
     }
   }
+
+  /// Updates a worker's password
+  /// 
+  /// Makes a POST request to the API to update or autogenerate a worker's password
+  Future<Map<String, dynamic>> updateWorkerPassword({
+    required int id,
+    required bool autogeneratePassword,
+    String? password,
+  }) async {
+    try {
+      developer.log('Updating password for worker with ID: $id', name: 'WorkerRepository');
+      
+      // Get the authentication token from secure storage
+      final token = await _secureStorage.read(key: 'auth_token');
+      
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+      
+      developer.log('Retrieved auth token for update password API call', name: 'WorkerRepository');
+      
+      // Prepare request body as JSON
+      final Map<String, dynamic> requestBody = {
+        'autogeneratePassword': autogeneratePassword,
+      };
+      
+      // Only add password to request body if it's not null and not autogenerating
+      if (!autogeneratePassword && password != null) {
+        requestBody['password'] = password;
+      }
+      
+      developer.log('Sending password update data as JSON: ${requestBody.toString()}', name: 'WorkerRepository');
+      
+      // Make the POST API call with the token as Bearer token and JSON data
+      final response = await _dio.post(
+        'https://api-cantera-connect.canteradigital.io/api/User/cms/$id/update-password',
+        data: requestBody,
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          contentType: Headers.jsonContentType,
+          responseType: ResponseType.json,
+        ),
+      );
+      
+      developer.log('Update password API response status: ${response.statusCode}', name: 'WorkerRepository');
+      developer.log('Update password API response data: ${response.data}', name: 'WorkerRepository');
+      
+      return response.data;
+    } catch (e) {
+      developer.log('Error updating worker password: ${e.toString()}', name: 'WorkerRepository', error: e);
+      rethrow; // Rethrow to let the caller handle the error
+    }
+  }
 }

@@ -102,3 +102,26 @@ final deleteWorkerProvider = Provider<Future<Map<String, dynamic>> Function({
     };
   },
 );
+
+// Provider for updating a worker's password
+final updateWorkerPasswordProvider = Provider<Future<Map<String, dynamic>> Function({
+  required int id,
+  required bool autogeneratePassword,
+  String? password,
+})>(
+  (ref) {
+    final repository = ref.watch(workerRepositoryProvider);
+    
+    return ({
+      required int id,
+      required bool autogeneratePassword,
+      String? password,
+    }) async {
+      return repository.updateWorkerPassword(
+        id: id,
+        autogeneratePassword: autogeneratePassword,
+        password: password,
+      );
+    };
+  },
+);

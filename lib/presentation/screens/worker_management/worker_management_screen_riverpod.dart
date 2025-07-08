@@ -746,7 +746,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
           icon: const Icon(Icons.key_outlined, size: 20),
           tooltip: 'Restablecer contraseña',
           onPressed: () {
-            // Implementar el restablecimiento de contraseña
+            _showResetPasswordConfirmation(context, worker);
           },
         ),
       ],
@@ -1337,5 +1337,190 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
         SnackBar(content: Text('Error al eliminar trabajador: $e')),
       );
     }
+  }
+  
+  // Mostrar diálogo de confirmación para restablecer la contraseña de un trabajador
+  void _showResetPasswordConfirmation(BuildContext context, Worker worker) {
+    // Controladores para el formulario de restablecimiento de contraseña
+    final TextEditingController passwordController = TextEditingController();
+    bool autogeneratePassword = true;
+    
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Restablecer contraseña'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Restablecer la contraseña para ${worker.fullName}',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                CheckboxListTile(
+                  title: const Text('Generar contraseña automáticamente'),
+                  value: autogeneratePassword,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  onChanged: (value) {
+                    setDialogState(() {
+                      autogeneratePassword = value ?? true;
+                    });
+                  },
+                ),
+                if (!autogeneratePassword) ...[  
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: passwordController,
+                    decoration: const InputDecoration(
+                      labelText: 'Nueva contraseña',
+                      border: OutlineInputBorder(),
+                    ),
+                    obscureText: true,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).primaryColor,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                // Validar si se necesita una contraseña manual
+                if (!autogeneratePassword && passwordController.text.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Por favor ingrese una contraseña')),
+                  );
+                  return;
+                }
+                
+                // Cerrar el diálogo de confirmación
+                Navigator.of(dialogContext).pop();
+                
+                // Ejecutar el restablecimiento de contraseña en un método separado
+                _executePasswordReset(
+                  context, 
+                  worker, 
+                  autogeneratePassword, 
+                  autogeneratePassword ? null : passwordController.text,
+                );
+              },
+              child: const Text('Restablecer'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  // Método separado para ejecutar el restablecimiento de contraseña
+  Future<void> _executePasswordReset(BuildContext context, Worker worker, bool autogeneratePassword, String? password) async {
+    // Guardar una referencia al BuildContext original
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    
+    // Crear un notificador para controlar el estado de carga
+    final isLoading = ValueNotifier<bool>(true);
+    
+    // Capturar la referencia a Riverpod antes de cualquier operación asíncrona
+    final updatePasswordFunction = ref.read(updateWorkerPasswordProvider);
+    final workersProviderRef = workersProvider;
+    
+    // Mostrar indicador de carga
+    _showLoadingDialog(context, isLoading: isLoading);
+    
+    try {
+      // Llamar a la función de actualización de contraseña
+      final result = await updatePasswordFunction(
+        id: worker.id,
+        autogeneratePassword: autogeneratePassword,
+        password: password,
+      );
+      
+      // Marcar que ya no está cargando para cerrar el diálogo
+      isLoading.value = false;
+      
+      // Mostrar mensaje de éxito con la contraseña generada si corresponde
+      if (autogeneratePassword && result.containsKey('password')) {
+        // Si se generó una contraseña automáticamente, mostrarla al usuario
+        _showGeneratedPasswordDialog(context, result['password'] as String);
+      } else {
+        // Si no se generó una contraseña automáticamente, mostrar mensaje de éxito
+        scaffoldMessenger.showSnackBar(
+          const SnackBar(content: Text('Contraseña actualizada con éxito')),
+        );
+      }
+      
+      // Actualizar la lista de trabajadores de forma segura
+      if (mounted) {
+        // Invalidar el provider para forzar una recarga de forma segura
+        Future.microtask(() {
+          if (mounted) {
+            ref.invalidate(workersProviderRef);
+          }
+        });
+      }
+      
+    } catch (e) {
+      // Marcar que ya no está cargando para cerrar el diálogo
+      isLoading.value = false;
+      
+      // Mostrar mensaje de error
+      scaffoldMessenger.showSnackBar(
+        SnackBar(content: Text('Error al actualizar contraseña: $e')),
+      );
+    }
+  }
+  
+  // Mostrar diálogo con la contraseña generada
+  void _showGeneratedPasswordDialog(BuildContext context, String generatedPassword) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Contraseña generada'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Se ha generado una nueva contraseña para el trabajador:',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey[200],
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: SelectableText(
+                generatedPassword,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 16),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Asegúrese de copiar esta contraseña antes de cerrar este diálogo, ya que no podrá verla nuevamente.',
+              style: TextStyle(color: Colors.red),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
   }
 }
