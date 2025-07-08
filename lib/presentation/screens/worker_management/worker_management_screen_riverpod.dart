@@ -1344,6 +1344,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
     // Controladores para el formulario de restablecimiento de contraseña
     final TextEditingController passwordController = TextEditingController();
     bool autogeneratePassword = true;
+    bool obscurePassword = true; // Variable para controlar la visibilidad de la contraseña
     
     showDialog(
       context: context,
@@ -1375,11 +1376,24 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                   const SizedBox(height: 8),
                   TextField(
                     controller: passwordController,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Nueva contraseña',
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(),
+                      // Agregar icono para mostrar/ocultar contraseña
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          obscurePassword ? Icons.visibility_off : Icons.visibility,
+                          color: Theme.of(context).primaryColorDark,
+                        ),
+                        onPressed: () {
+                          setDialogState(() {
+                            obscurePassword = !obscurePassword;
+                          });
+                        },
+                        tooltip: obscurePassword ? 'Mostrar contraseña' : 'Ocultar contraseña',
+                      ),
                     ),
-                    obscureText: true,
+                    obscureText: obscurePassword,
                   ),
                 ],
               ],
