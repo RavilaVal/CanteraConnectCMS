@@ -4,6 +4,7 @@ import 'dart:developer' as developer;
 import 'dart:async';
 import '../../domain/entities/emotion_stats.dart';
 import '../../domain/entities/daily_mood_stats.dart';
+import '../../domain/entities/mood_percentage.dart';
 
 /// Repository class for dashboard-related API calls
 class DashboardRepository {
@@ -144,6 +145,67 @@ class DashboardRepository {
       return dailyMoodStats;
     } catch (e) {
       developer.log('Error fetching top moods for last 30 days: ${e.toString()}', name: 'DashboardRepository', error: e);
+      rethrow; // Rethrow to let the caller handle the error
+    }
+  }
+  
+  /// Fetches today's mood percentage statistics from the API
+  /// 
+  /// Makes a GET request to the API and returns a list of [MoodPercentage] entities
+  /// containing the percentage of each mood for today
+  Future<List<MoodPercentage>> getTodayMoodPercentage() async {
+    try {
+      developer.log('Fetching today\'s mood percentage from API', name: 'DashboardRepository');
+      
+      // Get the authentication token from secure storage
+      final token = await _secureStorage.read(key: 'auth_token');
+      
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+      
+      developer.log('Retrieved auth token for today\'s mood percentage API call', name: 'DashboardRepository');
+      
+      // Configuramos el timeout para la petición
+      final options = Options(
+        headers: {
+          'Authorization': 'Bearer $token',
+        },
+        contentType: Headers.jsonContentType,
+        responseType: ResponseType.json,
+        sendTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 10),
+      );
+      
+      // Make the API call with the token as Bearer token
+      final response = await _dio.get(
+        'https://api-cantera-connect.canteradigital.io/api/Emotion/stats/today-mood-percentage',
+        options: options,
+      ).timeout(
+        const Duration(seconds: 15),
+        onTimeout: () {
+          throw TimeoutException('La solicitud tardó demasiado en completarse');
+        },
+      );
+      
+      developer.log('Today\'s mood percentage API response status: ${response.statusCode}', name: 'DashboardRepository');
+      developer.log('Today\'s mood percentage API response data: ${response.data}', name: 'DashboardRepository');
+      
+      // Parse the response data
+      final List<dynamic> data = response.data as List<dynamic>;
+      
+      if (data.isEmpty) {
+        developer.log('Warning: No mood percentage data received for today', name: 'DashboardRepository');
+        return []; // Return empty list instead of throwing an exception
+      }
+      
+      // Create and return the list of MoodPercentage objects
+      final List<MoodPercentage> moodPercentages = data.map((item) => MoodPercentage.fromJson(item as Map<String, dynamic>)).toList();
+      
+      developer.log('Successfully loaded today\'s mood percentages: ${moodPercentages.length} moods', name: 'DashboardRepository');
+      return moodPercentages;
+    } catch (e) {
+      developer.log('Error fetching today\'s mood percentages: ${e.toString()}', name: 'DashboardRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
     }
   }

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/dashboard_providers.dart';
 import '../../../domain/entities/daily_mood_stats.dart';
+import '../../../domain/entities/mood_percentage.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -20,8 +21,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   void initState() {
     super.initState();
     // Forzamos la carga de los datos al iniciar la pantalla
-    Future.microtask(() {
-      ref.read(refreshTopMoodProvider)();
+    Future.microtask(() async {
+      // Cargamos todos los datos necesarios
+      await ref.read(refreshTopMoodProvider)();
+      // Esperamos a que se carguen los datos de porcentajes de emociones
+      await ref.read(todayMoodPercentageProvider.future);
     });
   }
   
@@ -604,11 +608,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final theme = Theme.of(context);
     
     // Colores para los estados de ánimo según especificaciones
-    final happyColor = Colors.yellow; // Amarillo para feliz
-    final motivatedColor = Colors.green; // Verde para motivado
-    final calmColor = Colors.blue; // Azul para tranquilo
-    final stressedColor = Colors.orange; // Naranja para estresado
-    final angryColor = Colors.red; // Rojo para enojado
+    const happyColor = Colors.yellow; // Amarillo para feliz
+    const motivatedColor = Colors.green; // Verde para motivado
+    const calmColor = Colors.blue; // Azul para tranquilo
+    const stressedColor = Colors.orange; // Naranja para estresado
+    const angryColor = Colors.red; // Rojo para enojado
+    
+    // Mapa de colores para cada emoción
+    final moodColorMap = {
+      'Feliz': happyColor,
+      'Motivado': motivatedColor,
+      'Tranquilo': calmColor,
+      'Estresado': stressedColor,
+      'Enojado': angryColor,
+    };
     
     return Card(
       elevation: 2,
@@ -627,37 +640,54 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             const SizedBox(height: 24),
             SizedBox(
               height: 200,
-              child: Row(
-                children: [
-                  // Pie chart
-                  Expanded(
-                    flex: 2,
-                    child: _buildPieChart(context),
-                  ),
-                  
-                  // Legend
-                  Expanded(
-                    flex: 3,
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 24.0),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _buildLegendItem(context, 'Feliz', '35%', happyColor),
-                          const SizedBox(height: 12),
-                          _buildLegendItem(context, 'Motivado', '25%', motivatedColor),
-                          const SizedBox(height: 12),
-                          _buildLegendItem(context, 'Tranquilo', '20%', calmColor),
-                          const SizedBox(height: 12),
-                          _buildLegendItem(context, 'Estresado', '15%', stressedColor),
-                          const SizedBox(height: 12),
-                          _buildLegendItem(context, 'Enojado', '5%', angryColor),
-                        ],
-                      ),
+              child: Consumer(builder: (context, ref, _) {
+                final moodPercentageData = ref.watch(todayMoodPercentageProvider);
+                
+                return moodPercentageData.when(
+                  data: (moodPercentages) {
+                    return Row(
+                      children: [
+                        // Pie chart
+                        Expanded(
+                          flex: 2,
+                          child: _buildPieChart(context, moodPercentages, moodColorMap),
+                        ),
+                        
+                        // Legend
+                        Expanded(
+                          flex: 3,
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 24.0),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: moodPercentages.map((moodData) {
+                                final color = moodColorMap[moodData.mood] ?? Colors.grey;
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 6.0),
+                                  child: _buildLegendItem(
+                                    context, 
+                                    moodData.mood, 
+                                    '${moodData.percentage}%', 
+                                    color,
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                  loading: () => const Center(child: CircularProgressIndicator()),
+                  error: (error, stackTrace) => Center(
+                    child: Text(
+                      'Error al cargar datos: ${error.toString()}',
+                      style: theme.textTheme.bodyMedium?.copyWith(color: Colors.red),
+                      textAlign: TextAlign.center,
                     ),
                   ),
-                ],
-              ),
+                );
+              }),
             ),
             const SizedBox(height: 16),
             Row(
@@ -682,50 +712,33 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
   
-  Widget _buildPieChart(BuildContext context) {
-    // Colores para los estados de ánimo según especificaciones
-    final happyColor = Colors.yellow; // Amarillo para feliz
-    final motivatedColor = Colors.green; // Verde para motivado
-    final calmColor = Colors.blue; // Azul para tranquilo
-    final stressedColor = Colors.orange; // Naranja para estresado
-    final angryColor = Colors.red; // Rojo para enojado
+  Widget _buildPieChart(
+    BuildContext context, 
+    List<MoodPercentage> moodPercentages,
+    Map<String, Color> moodColorMap,
+  ) {
+    // Si no hay datos, mostrar un mensaje
+    if (moodPercentages.isEmpty) {
+      return const Center(
+        child: Text('No hay datos disponibles'),
+      );
+    }
     
     return PieChart(
       PieChartData(
         sectionsSpace: 2,
         centerSpaceRadius: 40,
-        sections: [
-          PieChartSectionData(
-            value: 35,
-            color: happyColor,
+        sections: moodPercentages.map((moodData) {
+          // Obtener el color para esta emoción, o gris si no se encuentra
+          final color = moodColorMap[moodData.mood] ?? Colors.grey;
+          
+          return PieChartSectionData(
+            value: moodData.percentage.toDouble(),
+            color: color,
             radius: 80,
             showTitle: false,
-          ),
-          PieChartSectionData(
-            value: 25,
-            color: motivatedColor,
-            radius: 80,
-            showTitle: false,
-          ),
-          PieChartSectionData(
-            value: 20,
-            color: calmColor,
-            radius: 80,
-            showTitle: false,
-          ),
-          PieChartSectionData(
-            value: 15,
-            color: stressedColor,
-            radius: 80,
-            showTitle: false,
-          ),
-          PieChartSectionData(
-            value: 5,
-            color: angryColor,
-            radius: 80,
-            showTitle: false,
-          ),
-        ],
+          );
+        }).toList(),
       ),
     );
   }
