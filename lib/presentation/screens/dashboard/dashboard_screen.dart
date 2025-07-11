@@ -2,10 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../providers/dashboard_providers.dart';
 
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
+  @override
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+
+
+  @override
+  void initState() {
+    super.initState();
+    // Forzamos la carga de los datos al iniciar la pantalla
+    Future.microtask(() {
+      ref.read(refreshTopMoodProvider)();
+    });
+  }
+  
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -213,17 +231,59 @@ class DashboardScreen extends StatelessWidget {
   }
   
   Widget _buildKpiCards(BuildContext context) {
+    final topMoodAsync = ref.watch(todayTopMoodProvider);
+    
     return Row(
       children: [
         Expanded(
-          child: _buildKpiCard(
-            context,
-            'Ánimo Promedio Hoy',
-            '4.2 - Motivado',
-            Icons.sentiment_satisfied_alt_rounded,
-            Colors.green,
+          child: topMoodAsync.when(
+            data: (emotionStats) {
+              // Determine the appropriate icon color based on the mood
+              Color iconColor;
+              switch(emotionStats.mood.toLowerCase()) {
+                case 'feliz':
+                  iconColor = Colors.yellow;
+                  break;
+                case 'motivado':
+                  iconColor = Colors.green;
+                  break;
+                case 'tranquilo':
+                  iconColor = Colors.blue;
+                  break;
+                case 'estresado':
+                  iconColor = Colors.orange;
+                  break;
+                case 'enojado':
+                  iconColor = Colors.red;
+                  break;
+                default:
+                  iconColor = Colors.green;
+              }
+              
+              return _buildKpiCard(
+                context,
+                'Ánimo Promedio Hoy',
+                emotionStats.mood,
+                Icons.sentiment_satisfied_alt_rounded,
+                iconColor,
+              );
+            },
+            loading: () => _buildKpiCard(
+              context,
+              'Ánimo Promedio Hoy',
+              'Cargando...',
+              Icons.sentiment_satisfied_alt_rounded,
+              Colors.grey,
+            ),
+            error: (error, stackTrace) => _buildKpiCard(
+              context,
+              'Ánimo Promedio Hoy',
+              'No hay datos para hoy',   //Error al cargar
+              Icons.error_outline,
+              Colors.red,
+            ),
           ),
-        ),
+        ),  
         const SizedBox(width: 16),
         Expanded(
           child: _buildKpiCard(

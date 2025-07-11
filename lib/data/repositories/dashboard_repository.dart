@@ -1,0 +1,85 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'dart:developer' as developer;
+import 'dart:async';
+import '../../domain/entities/emotion_stats.dart';
+
+/// Repository class for dashboard-related API calls
+class DashboardRepository {
+  final Dio _dio;
+  final FlutterSecureStorage _secureStorage;
+  
+  /// Creates a new [DashboardRepository] instance
+  DashboardRepository({
+    Dio? dio,
+    FlutterSecureStorage? secureStorage,
+  }) : 
+    _dio = dio ?? Dio(),
+    _secureStorage = secureStorage ?? const FlutterSecureStorage();
+  
+  /// Fetches today's top mood statistics from the API
+  /// 
+  /// Makes a GET request to the API and returns an [EmotionStats] entity
+  Future<EmotionStats> getTodayTopMood() async {
+    // Agregamos un pequeño retraso para asegurar que la UI esté lista
+    await Future.delayed(const Duration(milliseconds: 50));
+    try {
+      developer.log('Fetching today\'s top mood from API', name: 'DashboardRepository');
+      
+      // Get the authentication token from secure storage
+      final token = await _secureStorage.read(key: 'auth_token');
+      
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+      
+      developer.log('Retrieved auth token for top mood API call', name: 'DashboardRepository');
+      
+      // Configuramos el timeout para la petición
+      final options = Options(
+        headers: {
+          'Authorization': 'Bearer $token',
+        },
+        contentType: Headers.jsonContentType,
+        responseType: ResponseType.json,
+        sendTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 10),
+      );
+      
+      // Make the API call with the token as Bearer token
+      final response = await _dio.get(
+        'https://api-cantera-connect.canteradigital.io/api/Emotion/stats/today-top-mood',
+        options: options,
+      ).timeout(
+        const Duration(seconds: 15),
+        onTimeout: () {
+          throw TimeoutException('La solicitud tardó demasiado en completarse');
+        },
+      );
+      
+      developer.log('Top mood API response status: ${response.statusCode}', name: 'DashboardRepository');
+      developer.log('Top mood API response data: ${response.data}', name: 'DashboardRepository');
+      
+      // Parse the response data
+      final data = response.data;
+      
+      if (data == null) {
+        throw Exception('La respuesta del API no contiene datos');
+      }
+      
+      // Create and return the EmotionStats object
+      final emotionStats = EmotionStats.fromJson(data);
+      
+      // Verificamos que los datos sean válidos
+      if (emotionStats.mood.isEmpty) {
+        throw Exception('Los datos de emoción recibidos no son válidos');
+      }
+      
+      developer.log('Successfully loaded top mood: ${emotionStats.mood}', name: 'DashboardRepository');
+      return emotionStats;
+    } catch (e) {
+      developer.log('Error fetching today\'s top mood: ${e.toString()}', name: 'DashboardRepository', error: e);
+      rethrow; // Rethrow to let the caller handle the error
+    }
+  }
+}
