@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/dashboard_providers.dart';
+import '../../../domain/entities/daily_mood_stats.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -356,7 +357,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   
   Widget _buildMoodTrendChart(BuildContext context) {
     final theme = Theme.of(context);
-    
+  
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(
@@ -367,14 +368,61 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Tendencia del Ánimo Promedio (Últimos 30 Días)',
-              style: theme.textTheme.titleMedium,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Tendencia del Ánimo Promedio (Últimos 30 Días)',
+                  style: theme.textTheme.titleMedium,
+                ),
+                Consumer(
+                  builder: (context, ref, child) {
+                    final moodData = ref.watch(last30DaysMoodProvider);
+                    return moodData.maybeWhen(
+                      loading: () => const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      error: (_, __) => IconButton(
+                        icon: const Icon(Icons.refresh),
+                        onPressed: () => ref.read(refreshTopMoodProvider)(),
+                        tooltip: 'Recargar datos',
+                      ),
+                      orElse: () => const SizedBox.shrink(),
+                    );
+                  },
+                ),
+              ],
             ),
             const SizedBox(height: 24),
             SizedBox(
               height: 300,
-              child: _buildLineChart(context),
+              child: Consumer(
+                builder: (context, ref, child) {
+                  final moodData = ref.watch(last30DaysMoodProvider);
+                  return moodData.when(
+                    loading: () => const Center(child: CircularProgressIndicator()),
+                    error: (error, stackTrace) => Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                          const SizedBox(height: 16),
+                          Text('Error al cargar datos: ${error.toString().split('\n').first}'),
+                          const SizedBox(height: 16),
+                          ElevatedButton.icon(
+                            onPressed: () => ref.read(refreshTopMoodProvider)(),
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Reintentar'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    data: (data) => _buildLineChart(context, data),
+                  );
+                },
+              ),
             ),
           ],
         ),
@@ -382,28 +430,43 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
   
-  Widget _buildLineChart(BuildContext context) {
+  Widget _buildLineChart(BuildContext context, List<DailyMoodStats> moodData) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     
-    // Sample data points for the chart
-    final List<FlSpot> spots = [
-      FlSpot(1, 3.5),
-      FlSpot(3, 4.1),
-      FlSpot(5, 3.8),
-      FlSpot(7, 4.0),
-      FlSpot(9, 3.6),
-      FlSpot(11, 3.8),
-      FlSpot(13, 4.2),
-      FlSpot(15, 3.9),
-      FlSpot(17, 3.7),
-      FlSpot(19, 3.5),
-      FlSpot(21, 3.2),
-      FlSpot(23, 3.3),
-      FlSpot(25, 3.8),
-      FlSpot(27, 4.0),
-      FlSpot(30, 4.2),
-    ];
+    // Process the mood data to create FlSpots
+    final List<FlSpot> spots = [];
+    final Map<int, String> dateLabels = {};
+    
+    // Sort the data by date to ensure chronological order
+    //moodData.sort((a, b) => DateTime.parse(a.date).compareTo(DateTime.parse(b.date)));
+    
+    // Process the data to create spots for the chart
+    for (int i = 0; i < moodData.length; i++) {
+      final item = moodData[i];
+      // Ensure the date is valid before parsing
+      if (item.date.isNotEmpty) {
+        final date = DateTime.parse(item.date);
+        //final dayOfMonth = date.day.toDouble();
+        
+        // Add the spot with the day of month as X and mood value as Y
+        spots.add(FlSpot(i.toDouble(), item.mood));
+        
+        // Store date labels for specific days (start, middle, end)
+        //if (i == 0 || i == moodData.length ~/ 2 || i == moodData.length - 1) {
+          dateLabels[i] = '${date.day}/${date.month}';
+        //}
+      }
+    }
+    
+    // If no data is available, show a default spot to avoid empty chart
+    if (spots.isEmpty) {
+      spots.add(const FlSpot(15, 3));
+    }
+    
+    // Find min and max X values
+    final double minX = spots.isNotEmpty ? spots.first.x : 1;
+    final double maxX = spots.isNotEmpty ? spots.last.x : moodData.length.toDouble();
     
     return Container(
       decoration: BoxDecoration(
@@ -431,18 +494,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 showTitles: true,
                 reservedSize: 30,
                 getTitlesWidget: (value, meta) {
-                  String text = '';
-                  switch (value.toInt()) {
-                    case 1:
-                      text = 'Jul 1';
-                      break;
-                    case 15:
-                      text = 'Jul 15';
-                      break;
-                    case 30:
-                      text = 'Jul 30';
-                      break;
-                  }
+                  // Show date labels for specific days
+                  final text = dateLabels[value.toInt()] ?? '';
                   
                   return Padding(
                     padding: const EdgeInsets.only(top: 8.0),
@@ -466,11 +519,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   Color? color;
                   
                   switch (value.toInt()) {
-                    case 1:
+                    case 5:
                       icon = Icons.sentiment_very_dissatisfied;
                       color = Colors.red;
                       break;
-                    case 2:
+                    case 4:
                       icon = Icons.sentiment_dissatisfied;
                       color = Colors.orange;
                       break;
@@ -478,11 +531,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       icon = Icons.sentiment_neutral;
                       color = Colors.blue;
                       break;
-                    case 4:
+                    case 2:
                       icon = Icons.sentiment_satisfied;
                       color = Colors.green;
                       break;
-                    case 5:
+                    case 1:
                       icon = Icons.sentiment_very_satisfied;
                       color = Colors.yellow;
                       break;
@@ -513,8 +566,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           borderData: FlBorderData(
             show: false,
           ),
-          minX: 1,
-          maxX: 30,
+          minX: minX,
+          maxX: maxX,
           minY: 1,
           maxY: 5,
           lineBarsData: [

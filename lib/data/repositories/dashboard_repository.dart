@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:developer' as developer;
 import 'dart:async';
 import '../../domain/entities/emotion_stats.dart';
+import '../../domain/entities/daily_mood_stats.dart';
 
 /// Repository class for dashboard-related API calls
 class DashboardRepository {
@@ -79,6 +80,70 @@ class DashboardRepository {
       return emotionStats;
     } catch (e) {
       developer.log('Error fetching today\'s top mood: ${e.toString()}', name: 'DashboardRepository', error: e);
+      rethrow; // Rethrow to let the caller handle the error
+    }
+  }
+  
+  /// Fetches the top moods for the last 30 days from the API
+  /// 
+  /// Makes a GET request to the API and returns a list of [DailyMoodStats] entities
+  Future<List<DailyMoodStats>> getTopMoodsLast30Days() async {
+    try {
+      developer.log('Fetching top moods for last 30 days from API', name: 'DashboardRepository');
+      
+      // Get the authentication token from secure storage
+      final token = await _secureStorage.read(key: 'auth_token');
+      
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+      
+      developer.log('Retrieved auth token for top moods last 30 days API call', name: 'DashboardRepository');
+      
+      // Configuramos el timeout para la petición
+      final options = Options(
+        headers: {
+          'Authorization': 'Bearer $token',
+        },
+        contentType: Headers.jsonContentType,
+        responseType: ResponseType.json,
+        sendTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 10),
+      );
+      
+      // Make the API call with the token as Bearer token
+      final response = await _dio.get(
+        'https://api-cantera-connect.canteradigital.io/api/Emotion/stats/top-moods-last-30-days',
+        options: options,
+      ).timeout(
+        const Duration(seconds: 15),
+        onTimeout: () {
+          throw TimeoutException('La solicitud tardó demasiado en completarse');
+        },
+      );
+      
+      developer.log('Top moods last 30 days API response status: ${response.statusCode}', name: 'DashboardRepository');
+      developer.log('Top moods last 30 days API response data: ${response.data}', name: 'DashboardRepository');
+      
+      // Parse the response data
+      final List<dynamic> data = response.data as List<dynamic>;
+      
+      if (data.isEmpty) {
+        throw Exception('La respuesta del API no contiene datos');
+      }
+      
+      // Create and return the list of DailyMoodStats objects
+      final List<DailyMoodStats> dailyMoodStats = data.map((item) => DailyMoodStats.fromJson(item)).toList();
+      
+      // Verificamos que los datos sean válidos
+      if (dailyMoodStats.isEmpty) {
+        developer.log('Warning: No mood data received for last 30 days', name: 'DashboardRepository');
+      }
+      
+      developer.log('Successfully loaded top moods for last 30 days: ${dailyMoodStats.length} days', name: 'DashboardRepository');
+      return dailyMoodStats;
+    } catch (e) {
+      developer.log('Error fetching top moods for last 30 days: ${e.toString()}', name: 'DashboardRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
     }
   }
