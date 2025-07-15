@@ -24,8 +24,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     Future.microtask(() async {
       // Cargamos todos los datos necesarios
       await ref.read(refreshTopMoodProvider)();
-      // Esperamos a que se carguen los datos de porcentajes de emociones
-      await ref.read(todayMoodPercentageProvider.future);
+      // Esperamos a que se carguen los datos de porcentajes de emociones y estadísticas de usuarios
+      await Future.wait([
+        ref.read(todayMoodPercentageProvider.future),
+        ref.read(todayUserStatsProvider.future),
+      ]);
     });
   }
   
@@ -302,22 +305,54 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ),  
         const SizedBox(width: 16),
         Expanded(
-          child: _buildKpiCard(
-            context,
-            'Participación Hoy',
-            '120/150 Registros',
-            Icons.how_to_vote_rounded,
-            Colors.blue,
+          child: ref.watch(todayUserStatsProvider).when(
+            data: (userStats) => _buildKpiCard(
+              context,
+              'Participación Hoy',
+              '${userStats.usersPublishedToday}/${userStats.totalEmployees} Registros',
+              Icons.how_to_vote_rounded,
+              Colors.blue,
+            ),
+            loading: () => _buildKpiCard(
+              context,
+              'Participación Hoy',
+              'Cargando...',
+              Icons.how_to_vote_rounded,
+              Colors.grey,
+            ),
+            error: (error, stackTrace) => _buildKpiCard(
+              context,
+              'Participación Hoy',
+              'Error al cargar',
+              Icons.error_outline,
+              Colors.red,
+            ),
           ),
         ),
         const SizedBox(width: 16),
         Expanded(
-          child: _buildKpiCard(
-            context,
-            'Usuarios Activos',
-            '150',
-            Icons.people_alt_rounded,
-            Colors.orange,
+          child: ref.watch(todayUserStatsProvider).when(
+            data: (userStats) => _buildKpiCard(
+              context,
+              'Usuarios Activos',
+              '${userStats.totalEmployees}',
+              Icons.people_alt_rounded,
+              Colors.orange,
+            ),
+            loading: () => _buildKpiCard(
+              context,
+              'Usuarios Activos',
+              'Cargando...',
+              Icons.people_alt_rounded,
+              Colors.grey,
+            ),
+            error: (error, stackTrace) => _buildKpiCard(
+              context,
+              'Usuarios Activos',
+              'Error al cargar',
+              Icons.error_outline,
+              Colors.red,
+            ),
           ),
         ),
       ],

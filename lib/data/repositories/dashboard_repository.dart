@@ -5,6 +5,7 @@ import 'dart:async';
 import '../../domain/entities/emotion_stats.dart';
 import '../../domain/entities/daily_mood_stats.dart';
 import '../../domain/entities/mood_percentage.dart';
+import '../../domain/entities/user_stats.dart';
 
 /// Repository class for dashboard-related API calls
 class DashboardRepository {
@@ -212,6 +213,67 @@ class DashboardRepository {
       return moodPercentages;
     } catch (e) {
       developer.log('Error fetching today\'s mood percentages: ${e.toString()}', name: 'DashboardRepository', error: e);
+      rethrow; // Rethrow to let the caller handle the error
+    }
+  }
+  
+  /// Fetches information about workers who have published today and total workers
+  /// 
+  /// Makes a GET request to the API and returns a [UserStats] entity containing
+  /// the number of users who published today and the total number of employees
+  Future<UserStats> getTodayUserStats() async {
+    try {
+      developer.log('Fetching today\'s user stats from API', name: 'DashboardRepository');
+      
+      // Get the authentication token from secure storage
+      final token = await _secureStorage.read(key: 'auth_token');
+      
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+      
+      developer.log('Retrieved auth token for user stats API call', name: 'DashboardRepository');
+      
+      // Configuramos el timeout para la petición
+      final options = Options(
+        headers: {
+          'Authorization': 'Bearer $token',
+        },
+        contentType: Headers.jsonContentType,
+        responseType: ResponseType.json,
+        sendTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 10),
+      );
+      
+      // Make the API call with the token as Bearer token
+      final response = await _dio.get(
+        'https://api-cantera-connect.canteradigital.io/api/User/cms/stats/today',
+        options: options,
+      ).timeout(
+        const Duration(seconds: 15),
+        onTimeout: () {
+          throw TimeoutException('La solicitud tardó demasiado en completarse');
+        },
+      );
+      
+      developer.log('User stats API response status: ${response.statusCode}', name: 'DashboardRepository');
+      developer.log('User stats API response data: ${response.data}', name: 'DashboardRepository');
+      
+      // Parse the response data
+      final Map<String, dynamic> data = response.data as Map<String, dynamic>;
+      
+      if (data.isEmpty) {
+        throw Exception('La respuesta del API no contiene datos');
+      }
+      
+      // Create and return the UserStats object
+      final userStats = UserStats.fromJson(data);
+      
+      developer.log('Successfully loaded user stats: ${userStats.usersPublishedToday} published today, ${userStats.totalEmployees} total', 
+        name: 'DashboardRepository');
+      return userStats;
+    } catch (e) {
+      developer.log('Error fetching user stats: ${e.toString()}', name: 'DashboardRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
     }
   }
