@@ -243,6 +243,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         Expanded(
           child: topMoodAsync.when(
             data: (emotionStats) {
+              // Verificar si hay datos disponibles para hoy
+              if (emotionStats == null) {
+                return _buildKpiCard(
+                  context,
+                  'Ánimo Promedio Hoy',
+                  'No hay datos para hoy',
+                  Icons.sentiment_neutral_rounded,
+                  Colors.grey,
+                );
+              }
+              
               // Determine the appropriate icon color based on the mood
               Color iconColor;
               switch(emotionStats.mood.toLowerCase()) {
@@ -283,7 +294,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             error: (error, stackTrace) => _buildKpiCard(
               context,
               'Ánimo Promedio Hoy',
-              'No hay datos para hoy',   //Error al cargar
+              'Error al cargar',
               Icons.error_outline,
               Colors.red,
             ),

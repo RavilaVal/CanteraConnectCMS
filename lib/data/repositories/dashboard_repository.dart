@@ -22,7 +22,7 @@ class DashboardRepository {
   /// Fetches today's top mood statistics from the API
   /// 
   /// Makes a GET request to the API and returns an [EmotionStats] entity
-  Future<EmotionStats> getTodayTopMood() async {
+  Future<EmotionStats?> getTodayTopMood() async {
     // Agregamos un pequeño retraso para asegurar que la UI esté lista
     await Future.delayed(const Duration(milliseconds: 50));
     try {
@@ -67,6 +67,12 @@ class DashboardRepository {
       
       if (data == null) {
         throw Exception('La respuesta del API no contiene datos');
+      }
+      
+      // Check if the response contains a message indicating no data
+      if (data is Map<String, dynamic> && data.containsKey('message') && data['message'] == 'No data for today') {
+        developer.log('No mood data available for today', name: 'DashboardRepository');
+        return null; // Return null to indicate no data is available
       }
       
       // Create and return the EmotionStats object

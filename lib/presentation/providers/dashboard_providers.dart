@@ -13,9 +13,9 @@ final dashboardRepositoryProvider = Provider<DashboardRepository>((ref) {
 /// Provider for today's top mood data
 /// 
 /// Fetches the top mood from the API and provides it as an AsyncValue
-final todayTopMoodProvider = FutureProvider.autoDispose<EmotionStats>((ref) async {
+final todayTopMoodProvider = FutureProvider.autoDispose<EmotionStats?>((ref) async {
   // Usamos un completer para asegurarnos de que la operación asíncrona se complete
-  final completer = Completer<EmotionStats>();
+  final completer = Completer<EmotionStats?>();
   
   // Obtenemos el repositorio
   final repository = ref.read(dashboardRepositoryProvider);
@@ -24,8 +24,9 @@ final todayTopMoodProvider = FutureProvider.autoDispose<EmotionStats>((ref) asyn
   Future.microtask(() async {
     try {
       final result = await repository.getTodayTopMood();
+      // El resultado puede ser null cuando no hay datos para hoy
       if (!completer.isCompleted) {
-        completer.complete(result);
+        completer.complete(result); // result puede ser null
       }
     } catch (e) {
       if (!completer.isCompleted) {
