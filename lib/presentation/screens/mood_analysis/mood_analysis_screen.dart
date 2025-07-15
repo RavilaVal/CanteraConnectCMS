@@ -616,19 +616,19 @@ class _MoodAnalysisScreenState extends State<MoodAnalysisScreen> {
                 String text = '';
                 switch (value.toInt()) {
                   case 1:
-                    text = 'Malo';
+                    text = 'Feliz';
                     break;
                   case 2:
-                    text = 'Regular';
+                    text = 'Motivado';
                     break;
                   case 3:
-                    text = 'Bueno';
+                    text = 'Tranquilo';
                     break;
                   case 4:
-                    text = 'Muy Bueno';
+                    text = 'Estresado';
                     break;
                   case 5:
-                    text = 'Excelente';
+                    text = 'Enojado';
                     break;
                 }
                 return SideTitleWidget(
