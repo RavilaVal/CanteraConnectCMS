@@ -4,7 +4,7 @@ class MoodPercentage {
   final String mood;
   
   /// The percentage of this mood (0-100)
-  final int percentage;
+  final double percentage;
 
   /// Creates a new [MoodPercentage] instance
   const MoodPercentage({
@@ -16,7 +16,7 @@ class MoodPercentage {
   factory MoodPercentage.fromJson(Map<String, dynamic> json) {
     return MoodPercentage(
       mood: json['mood'] as String,
-      percentage: json['percentage'] as int,
+      percentage: json['percentage'] as double,
     );
   }
 

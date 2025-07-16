@@ -3,21 +3,37 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../providers/mood_analysis_providers.dart';
 
-class MoodAnalysisScreen extends StatefulWidget {
+class MoodAnalysisScreen extends ConsumerStatefulWidget {
   const MoodAnalysisScreen({super.key});
 
   @override
-  State<MoodAnalysisScreen> createState() => _MoodAnalysisScreenState();
+  ConsumerState<MoodAnalysisScreen> createState() => _MoodAnalysisScreenState();
 }
 
-class _MoodAnalysisScreenState extends State<MoodAnalysisScreen> {
+class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
   // Estado para los filtros
   DateTimeRange _selectedDateRange = DateTimeRange(
     start: DateTime.now().subtract(const Duration(days: 30)),
     end: DateTime.now(),
   );
   String _selectedMoodFilter = 'Todos';
+  
+  @override
+  void initState() {
+    super.initState();
+    
+    // Cargar datos al iniciar la vista
+    Future.microtask(() {
+      ref.read(moodAnalysisProvider.notifier).fetchDailyMoodStats(
+        startDate: _selectedDateRange.start,
+        endDate: _selectedDateRange.end,
+        moodFilter: _selectedMoodFilter,
+      );
+    });
+  }
   
   // Opciones para filtros
   final List<String> _moodOptions = [
@@ -36,8 +52,9 @@ class _MoodAnalysisScreenState extends State<MoodAnalysisScreen> {
   final Color stressedColor = Colors.orange; // Naranja para estresado
   final Color angryColor = Colors.red; // Rojo para enojado
 
-  @override
+@override
   Widget build(BuildContext context) {
+    final moodAnalysisState = ref.watch(moodAnalysisProvider);
     final theme = Theme.of(context);
     
     return Scaffold(
@@ -62,20 +79,51 @@ class _MoodAnalysisScreenState extends State<MoodAnalysisScreen> {
                       ),
                       const SizedBox(height: 24),
                       
-                      // Panel de filtros
+                      // Panel de filtros (siempre visible)
                       _buildFilterPanel(context),
                       const SizedBox(height: 24),
                       
-                      // Gráfico de tendencia principal
-                      _buildMoodTrendChart(context),
-                      const SizedBox(height: 24),
-                      
-                      // Distribución de estados de ánimo
-                      _buildMoodDistributionChart(context),
-                      const SizedBox(height: 24),
-                      
-                      // Tabla de datos detallados
-                      _buildDetailedDataTable(context),
+                      // Contenido condicional: Loader, Error o Gráficos
+                      if (moodAnalysisState.isLoading)
+                        const Center(
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(vertical: 48.0),
+                            child: CircularProgressIndicator(),
+                          ),
+                        )
+                      else if (moodAnalysisState.errorMessage != null)
+                        Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.error_outline, size: 48, color: theme.colorScheme.error),
+                              const SizedBox(height: 16),
+                              Text('Error: ${moodAnalysisState.errorMessage}', style: theme.textTheme.titleMedium),
+                              const SizedBox(height: 16),
+                              ElevatedButton(
+                                onPressed: () {
+                                  ref.read(moodAnalysisProvider.notifier).fetchDailyMoodStats(
+                                    startDate: _selectedDateRange.start,
+                                    endDate: _selectedDateRange.end,
+                                    moodFilter: _selectedMoodFilter,
+                                  );
+                                },
+                                child: const Text('Reintentar'),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        // Columna para los gráficos y la tabla para que se muestren juntos
+                        Column(
+                          children: [
+                            _buildMoodTrendChart(context),
+                            const SizedBox(height: 24),
+                            _buildMoodDistributionChart(context),
+                            const SizedBox(height: 24),
+                            _buildDetailedDataTable(context),
+                          ],
+                        ),
                     ],
                   ),
                 ),
@@ -331,12 +379,17 @@ class _MoodAnalysisScreenState extends State<MoodAnalysisScreen> {
                             child: Text(mood),
                           );
                         }).toList(),
-                        onChanged: (String? newValue) {
-                          if (newValue != null) {
-                            setState(() {
-                              _selectedMoodFilter = newValue;
-                            });
-                          }
+                        onChanged: (value) {
+                          setState(() {
+                            _selectedMoodFilter = value!;
+                          });
+                          
+                          // Cargar datos con el nuevo filtro de estado de ánimo
+                          ref.read(moodAnalysisProvider.notifier).fetchDailyMoodStats(
+                            startDate: _selectedDateRange.start,
+                            endDate: _selectedDateRange.end,
+                            moodFilter: _selectedMoodFilter,
+                          );
                         },
                       ),
                     ],
@@ -456,14 +509,42 @@ class _MoodAnalysisScreenState extends State<MoodAnalysisScreen> {
       },
     );
     
-    if (picked != null && picked != _selectedDateRange) {
+    if (picked != null) {
       setState(() {
         _selectedDateRange = picked;
       });
+      
+      // Cargar datos con el nuevo rango de fechas
+      ref.read(moodAnalysisProvider.notifier).fetchDailyMoodStats(
+        startDate: _selectedDateRange.start,
+        endDate: _selectedDateRange.end,
+        moodFilter: _selectedMoodFilter,
+      );
     }
   }
   
   Widget _buildMoodTrendChart(BuildContext context) {
+    final moodAnalysisState = ref.watch(moodAnalysisProvider);
+    
+    // Si no hay datos, mostrar un mensaje
+    if (moodAnalysisState.dailyTopMoods == null || moodAnalysisState.dailyTopMoods!.isEmpty) {
+      return Card(
+        elevation: 2,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Text(
+                'No hay datos disponibles para el período seleccionado',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final theme = Theme.of(context);
     
     return Card(
@@ -539,8 +620,33 @@ class _MoodAnalysisScreenState extends State<MoodAnalysisScreen> {
   }
   
   Widget _buildLineChart(BuildContext context) {
-    // Datos de ejemplo para el gráfico
-    final spots = [
+    final moodAnalysisState = ref.watch(moodAnalysisProvider);
+    final dailyMoods = moodAnalysisState.dailyTopMoods;
+    
+    // Si no hay datos, devolver un contenedor vacío
+    if (dailyMoods == null || dailyMoods.isEmpty) {
+      return Container();
+    }
+    
+    // Preparar datos para el gráfico
+    final List<FlSpot> spots = [];
+    final Map<int, String> dateLabels = {};
+    final Map<int, String> dateLabelsComplete = {};
+    
+    // Mapear los valores de estado de ánimo a valores numéricos
+    // Feliz: 5, Motivado: 4, Tranquilo: 3, Estresado: 2, Enojado: 1
+    for (int i = 0; i < dailyMoods.length; i++) {
+      spots.add(FlSpot(i.toDouble(), dailyMoods[i].mood));
+     
+     // Store date labels
+      dateLabels[i] = '${DateTime.parse(dailyMoods[i].date).day}/${DateTime.parse(dailyMoods[i].date).month}';
+      dateLabelsComplete[i] = '${DateTime.parse(dailyMoods[i].date).day}/${DateTime.parse(dailyMoods[i].date).month}/${DateTime.parse(dailyMoods[i].date).year}';
+
+    }
+    // Usar los datos reales en lugar de los datos de ejemplo
+    if (spots.isEmpty) {
+      // Si no hay datos reales, usar datos de ejemplo como fallback
+      spots.addAll([
       const FlSpot(0, 3.5),
       const FlSpot(1, 3.7),
       const FlSpot(2, 3.8),
@@ -556,7 +662,8 @@ class _MoodAnalysisScreenState extends State<MoodAnalysisScreen> {
       const FlSpot(12, 4.2),
       const FlSpot(13, 4.0),
       const FlSpot(14, 3.9),
-    ];
+    ]);
+    }
     
     return LineChart(
       LineChartData(
@@ -593,12 +700,12 @@ class _MoodAnalysisScreenState extends State<MoodAnalysisScreen> {
               interval: 2,
               getTitlesWidget: (value, meta) {
                 // Formato de fecha para el eje X
-                final date = _selectedDateRange.start.add(Duration(days: value.toInt()));
+                final text = dateLabels[value.toInt()] ?? '';
                 return SideTitleWidget(
                   axisSide: meta.axisSide,
                   space: 8.0,
                   child: Text(
-                    DateFormat('dd/MM').format(date),
+                    text,
                     style: TextStyle(
                       color: Colors.grey[600],
                       fontSize: 12,
@@ -649,10 +756,10 @@ class _MoodAnalysisScreenState extends State<MoodAnalysisScreen> {
         ),
         borderData: FlBorderData(
           show: true,
-          border: Border.all(color: Colors.grey.withOpacity(0.3)),
+          border: Border.all(color: Colors.white.withOpacity(0.3)),
         ),
         minX: 0,
-        maxX: 14,
+        maxX: spots.isNotEmpty? spots.last.x : 14,
         minY: 1,
         maxY: 5,
         lineBarsData: [
@@ -674,9 +781,9 @@ class _MoodAnalysisScreenState extends State<MoodAnalysisScreen> {
             tooltipBgColor: Colors.blueGrey.withOpacity(0.8),
             getTooltipItems: (List<LineBarSpot> touchedBarSpots) {
               return touchedBarSpots.map((barSpot) {
-                final date = _selectedDateRange.start.add(Duration(days: barSpot.x.toInt()));
+                final text = dateLabelsComplete[barSpot.x.toInt()] ?? '';
                 return LineTooltipItem(
-                  '${DateFormat('dd/MM/yyyy').format(date)}\n',
+                  '$text\n',
                   const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
@@ -721,6 +828,27 @@ class _MoodAnalysisScreenState extends State<MoodAnalysisScreen> {
   }
   
   Widget _buildMoodDistributionChart(BuildContext context) {
+    final moodAnalysisState = ref.watch(moodAnalysisProvider);
+    
+    // Si no hay datos, mostrar un mensaje
+    if (moodAnalysisState.moodPercentages == null || moodAnalysisState.moodPercentages!.isEmpty) {
+      return Card(
+        elevation: 2,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Text(
+                'No hay datos de distribución disponibles para el período seleccionado',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final theme = Theme.of(context);
     
     return Card(
@@ -771,24 +899,25 @@ class _MoodAnalysisScreenState extends State<MoodAnalysisScreen> {
                     child: _buildPieChart(context),
                   ),
                   
-                  // Leyenda
+                  // Leyenda (CORREGIDO: AHORA USA UN COLUMN)
                   Expanded(
                     flex: 3,
                     child: Padding(
-                      padding: const EdgeInsets.only(left: 24.0),
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
                       child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _buildLegendItem(context, 'Feliz', '35%', happyColor),
-                          const SizedBox(height: 12),
-                          _buildLegendItem(context, 'Motivado', '25%', motivatedColor),
-                          const SizedBox(height: 12),
-                          _buildLegendItem(context, 'Tranquilo', '20%', calmColor),
-                          const SizedBox(height: 12),
-                          _buildLegendItem(context, 'Estresado', '15%', stressedColor),
-                          const SizedBox(height: 12),
-                          _buildLegendItem(context, 'Enojado', '5%', angryColor),
-                        ],
+                        mainAxisAlignment: MainAxisAlignment.center, // Centra los items verticalmente
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: moodAnalysisState.moodPercentages!
+                            .map((item) => Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 4.0), // Añade espacio vertical
+                                  child: _buildLegendItem(
+                                    context,
+                                    item.mood,
+                                    '${item.percentage.toStringAsFixed(1)}%',
+                                    _getMoodColor(item.mood),
+                                  ),
+                                ))
+                            .toList(),
                       ),
                     ),
                   ),
@@ -802,42 +931,46 @@ class _MoodAnalysisScreenState extends State<MoodAnalysisScreen> {
   }
   
   Widget _buildPieChart(BuildContext context) {
+    final moodAnalysisState = ref.watch(moodAnalysisProvider);
+    final moodPercentages = moodAnalysisState.moodPercentages;
+    
+    // Si no hay datos, devolver un contenedor vacío
+    if (moodPercentages == null || moodPercentages.isEmpty) {
+      return Container();
+    }
+    
+    // Usar datos reales del API
+    final List<PieChartSectionData> sections = [];
+    for (final moodPercentage in moodPercentages) {
+      sections.add(
+        PieChartSectionData(
+          color: _getMoodColor(moodPercentage.mood),
+          value: moodPercentage.percentage.toDouble(),
+          title: '',
+          radius: 80,
+          titleStyle: const TextStyle(fontSize: 0),
+        ),
+      );
+    }
+    
+    // Si no hay secciones (por alguna razón), agregar una sección vacía
+    if (sections.isEmpty) {
+      sections.add(
+        PieChartSectionData(
+          color: Colors.grey,
+          value: 100,
+          title: '',
+          radius: 80,
+          titleStyle: const TextStyle(fontSize: 0),
+        ),
+      );
+    }
+    
     return PieChart(
       PieChartData(
         sectionsSpace: 2,
         centerSpaceRadius: 40,
-        sections: [
-          PieChartSectionData(
-            value: 35,
-            color: happyColor,
-            radius: 80,
-            showTitle: false,
-          ),
-          PieChartSectionData(
-            value: 25,
-            color: motivatedColor,
-            radius: 80,
-            showTitle: false,
-          ),
-          PieChartSectionData(
-            value: 20,
-            color: calmColor,
-            radius: 80,
-            showTitle: false,
-          ),
-          PieChartSectionData(
-            value: 15,
-            color: stressedColor,
-            radius: 80,
-            showTitle: false,
-          ),
-          PieChartSectionData(
-            value: 5,
-            color: angryColor,
-            radius: 80,
-            showTitle: false,
-          ),
-        ],
+        sections: sections,
       ),
     );
   }
@@ -877,25 +1010,94 @@ class _MoodAnalysisScreenState extends State<MoodAnalysisScreen> {
   }
   
   Widget _buildDetailedDataTable(BuildContext context) {
+    final moodAnalysisState = ref.watch(moodAnalysisProvider);
     final theme = Theme.of(context);
     
-    // Datos de ejemplo para la tabla
-    final List<Map<String, dynamic>> tableData = List.generate(
-      15,
-      (index) {
-        final date = _selectedDateRange.start.add(Duration(days: index));
-        return {
-          'fecha': date,
-          'promedio': 3.5 + (index % 5) * 0.2,
-          'respuestas': 25 + (index % 10),
-          'feliz': 30 + (index % 10),
-          'motivado': 25 - (index % 5),
-          'tranquilo': 20 + (index % 8),
-          'estresado': 15 - (index % 7),
-          'enojado': 10 - (index % 5),
-        };
-      },
-    );
+    // Si no hay datos, mostrar un mensaje
+    if ((moodAnalysisState.dailyTopMoods == null || moodAnalysisState.dailyTopMoods!.isEmpty) &&
+        (moodAnalysisState.moodPercentages == null || moodAnalysisState.moodPercentages!.isEmpty)) {
+      return Card(
+        elevation: 2,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Text(
+                'No hay datos detallados disponibles para el período seleccionado',
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    
+    // Preparar datos para la tabla usando los datos reales
+    final dailyMoods = moodAnalysisState.dailyTopMoods;
+    final moodPercentages = moodAnalysisState.moodPercentages;
+    
+    // Preparar datos para la tabla
+    final List<Map<String, dynamic>> tableData = [];
+    
+    // Si tenemos datos diarios, los agregamos a la tabla
+    if (dailyMoods != null && dailyMoods.isNotEmpty) {
+      for (final dailyMood in dailyMoods) {
+        // Parsear la fecha
+        final dateParts = dailyMood.date.split('-');
+        if (dateParts.length == 3) {
+          final date = DateTime(int.parse(dateParts[0]), int.parse(dateParts[1]), int.parse(dateParts[2]));
+          
+          // Buscar los porcentajes para este día
+          final Map<String, double> percentages = {
+            'Feliz': 0.0,
+            'Motivado': 0.0,
+            'Tranquilo': 0.0,
+            'Estresado': 0.0,
+            'Enojado': 0.0,
+          };
+          
+          // Si tenemos datos de porcentajes, los usamos
+          if (moodPercentages != null && moodPercentages.isNotEmpty) {
+            for (final moodPercentage in moodPercentages) {
+              percentages[moodPercentage.mood] = moodPercentage.percentage.toDouble();
+            }
+          }
+          
+          // Calcular el promedio ponderado
+          double promedio = 0.0;
+          double totalResponses = 0.0;
+          
+          promedio += percentages['Feliz']! * 5.0;
+          promedio += percentages['Motivado']! * 4.0;
+          promedio += percentages['Tranquilo']! * 3.0;
+          promedio += percentages['Estresado']! * 2.0;
+          promedio += percentages['Enojado']! * 1.0;
+          
+          // Normalizar el promedio a una escala de 1-5
+          if (percentages.values.fold(0.0, (prev, e) => prev + e) > 0) {
+            promedio = promedio / 100;
+          }
+          
+          // Estimar el número de respuestas (esto es un ejemplo, en un caso real vendría del API)
+          totalResponses = 50.0; // Valor de ejemplo
+          
+          // No es necesario convertir totalResponses a double porque no se usa en operaciones que requieran double
+          
+          tableData.add({
+            'fecha': date,
+            'promedio': promedio,
+            'respuestas': totalResponses,
+            'feliz': percentages['Feliz']!,
+            'motivado': percentages['Motivado']!,
+            'tranquilo': percentages['Tranquilo']!,
+            'estresado': percentages['Estresado']!,
+            'enojado': percentages['Enojado']!,
+          });
+        }
+      }
+    }
     
     return Card(
       elevation: 2,
@@ -926,34 +1128,44 @@ class _MoodAnalysisScreenState extends State<MoodAnalysisScreen> {
             const SizedBox(height: 16),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: DataTable(
-                headingRowColor: MaterialStateProperty.all(
-                  theme.colorScheme.surfaceContainer,
-                ),
-                columns: const [
-                  DataColumn(label: Text('Fecha')),
-                  DataColumn(label: Text('Promedio')),
-                  DataColumn(label: Text('Respuestas')),
-                  DataColumn(label: Text('Feliz %')),
-                  DataColumn(label: Text('Motivado %')),
-                  DataColumn(label: Text('Tranquilo %')),
-                  DataColumn(label: Text('Estresado %')),
-                  DataColumn(label: Text('Enojado %')),
-                ],
-                rows: tableData.map((data) {
-                  return DataRow(
-                    cells: [
-                      DataCell(Text(DateFormat('dd/MM/yyyy').format(data['fecha']))),
-                      DataCell(Text(data['promedio'].toStringAsFixed(1))),
-                      DataCell(Text(data['respuestas'].toString())),
-                      DataCell(Text('${data['feliz']}%')),
-                      DataCell(Text('${data['motivado']}%')),
-                      DataCell(Text('${data['tranquilo']}%')),
-                      DataCell(Text('${data['estresado']}%')),
-                      DataCell(Text('${data['enojado']}%')),
+              child: tableData.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Text(
+                        'No hay datos para mostrar en la tabla',
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                    ),
+                  )
+                : DataTable(
+                    headingRowColor: WidgetStateProperty.all(
+                      theme.colorScheme.surfaceContainer,
+                    ),
+                    columns: const [
+                      DataColumn(label: Text('Fecha')),
+                      DataColumn(label: Text('Promedio')),
+                      DataColumn(label: Text('Respuestas')),
+                      DataColumn(label: Text('Feliz %')),
+                      DataColumn(label: Text('Motivado %')),
+                      DataColumn(label: Text('Tranquilo %')),
+                      DataColumn(label: Text('Estresado %')),
+                      DataColumn(label: Text('Enojado %')),
                     ],
-                  );
-                }).toList(),
+                    rows: tableData.map((data) {
+                      return DataRow(
+                        cells: [
+                          DataCell(Text(DateFormat('dd/MM/yyyy').format(data['fecha']))),
+                          DataCell(Text(data['promedio'].toStringAsFixed(1))),
+                          DataCell(Text(data['respuestas'].toString())),
+                          DataCell(Text('${data['feliz'].toStringAsFixed(1)}%')),
+                          DataCell(Text('${data['motivado'].toStringAsFixed(1)}%')),
+                          DataCell(Text('${data['tranquilo'].toStringAsFixed(1)}%')),
+                          DataCell(Text('${data['estresado'].toStringAsFixed(1)}%')),
+                          DataCell(Text('${data['enojado'].toStringAsFixed(1)}%')),
+                        ],
+                      );
+                    }).toList(),
               ),
             ),
             const SizedBox(height: 16),
