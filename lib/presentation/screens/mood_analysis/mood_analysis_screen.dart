@@ -396,7 +396,7 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
                   ),
                 ),
                 const SizedBox(width: 16),
-                Column(
+                /* Column(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     const SizedBox(height: 24),
@@ -426,11 +426,11 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
                       ],
                     ),
                   ],
-                ),
+                ), */
               ],
             ),
             
-            const SizedBox(height: 16),
+            /* const SizedBox(height: 16),
             Row(
               children: [
                 // Presets de fechas
@@ -442,7 +442,7 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
                 const SizedBox(width: 8),
                 _buildDatePresetButton(context, 'Este Año', 0),
               ],
-            ),
+            ), */
           ],
         ),
       ),
