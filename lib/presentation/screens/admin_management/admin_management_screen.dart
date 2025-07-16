@@ -2,37 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../../../domain/entities/admin.dart';
 
 class AdminManagementScreen extends StatefulWidget {
   const AdminManagementScreen({super.key});
 
   @override
   State<AdminManagementScreen> createState() => _AdminManagementScreenState();
-}
-
-// Modelo de datos para los administradores
-class Administrator {
-  final String id;
-  final String firstName;
-  final String lastName;
-  final String email;
-  final String role;
-  final DateTime creationDate;
-  final DateTime? lastLogin;
-  final bool isActive;
-
-  Administrator({
-    required this.id,
-    required this.firstName,
-    required this.lastName,
-    required this.email,
-    required this.role,
-    required this.creationDate,
-    this.lastLogin,
-    required this.isActive,
-  });
-
-  String get fullName => '$firstName $lastName';
 }
 
 class _AdminManagementScreenState extends State<AdminManagementScreen> {
@@ -46,8 +22,8 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
   final int _itemsPerPage = 10;
   
   // Datos de ejemplo para la tabla
-  late List<Administrator> _administrators;
-  List<Administrator> _filteredAdministrators = [];
+  late List<Admin> _administrators;
+  List<Admin> _filteredAdministrators = [];
   
   @override
   void initState() {
@@ -68,14 +44,14 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
       final now = DateTime.now();
       final daysAgo = index * 5 % 90; // Distribuir fechas a lo largo de 3 meses
       
-      return Administrator(
-        id: 'A${1000 + index}',
+      return Admin(
+        id: 1000 + index,
         firstName: 'Admin${index + 1}',
         lastName: 'Apellido${index + 1}',
         email: 'admin${index + 1}@empresa.com',
         role: roles[index % roles.length],
-        creationDate: now.subtract(Duration(days: daysAgo + 30)),
-        lastLogin: index % 3 == 0 ? null : now.subtract(Duration(days: index % 15)),
+        registrationDate: now.subtract(Duration(days: daysAgo + 30)),
+        lastAccess: index % 3 == 0 ? null : now.subtract(Duration(days: index % 15)),
         isActive: index % 5 != 0, // Algunos inactivos para demostración
       );
     });
@@ -124,7 +100,7 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
   }
   
   // Obtener los administradores para la página actual
-  List<Administrator> get _paginatedAdministrators {
+  List<Admin> get _paginatedAdministrators {
     final startIndex = (_currentPage - 1) * _itemsPerPage;
     final endIndex = startIndex + _itemsPerPage;
     
@@ -613,7 +589,7 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
                             Expanded(
                               flex: 2,
                               child: Text(
-                                dateFormat.format(admin.creationDate),
+                                dateFormat.format(admin.registrationDate),
                                 style: theme.textTheme.bodyMedium,
                               ),
                             ),
@@ -712,7 +688,7 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
   }
   
   // Construir los botones de acción para cada fila
-  Widget _buildActionButtons(BuildContext context, Administrator admin) {
+  Widget _buildActionButtons(BuildContext context, Admin admin) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
@@ -942,7 +918,7 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
   }
   
   // Modal para editar administrador existente
-  void _showEditAdminModal(BuildContext context, Administrator admin) {
+  void _showEditAdminModal(BuildContext context, Admin admin) {
     final formKey = GlobalKey<FormState>();
     final firstNameController = TextEditingController(text: admin.firstName);
     final lastNameController = TextEditingController(text: admin.lastName);
@@ -1072,7 +1048,7 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
   }
   
   // Modal para confirmar activación/desactivación de cuenta
-  void _showToggleStatusModal(BuildContext context, Administrator admin) {
+  void _showToggleStatusModal(BuildContext context, Admin admin) {
     final bool newStatus = !admin.isActive;
     
     showDialog(
@@ -1111,7 +1087,7 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
   }
   
   // Modal para confirmar eliminación de administrador
-  void _showDeleteAdminModal(BuildContext context, Administrator admin) {
+  void _showDeleteAdminModal(BuildContext context, Admin admin) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -1168,7 +1144,7 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
   }
   
   // Modal para restablecer contraseña
-  void _showResetPasswordModal(BuildContext context, Administrator admin) {
+  void _showResetPasswordModal(BuildContext context, Admin admin) {
     bool generatePassword = true;
     final passwordController = TextEditingController();
     
