@@ -2,16 +2,32 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import '../../../domain/entities/admin.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class AdminManagementScreen extends StatefulWidget {
+import '../../../domain/entities/admin.dart';
+import '../../../data/repositories/admin_repository.dart';
+
+// Provider for AdminRepository
+final adminRepositoryProvider = Provider<AdminRepository>((ref) {
+  return AdminRepository();
+});
+
+// Provider for admin list with pagination support
+final adminsProvider = FutureProvider.family<List<Admin>, Map<String, dynamic>>((ref, params) async {
+  final repository = ref.watch(adminRepositoryProvider);
+  final page = params['page'] as int? ?? 1;
+  final pageSize = params['pageSize'] as int? ?? 10;
+  return repository.getAdmins(page: page, pageSize: pageSize);
+});
+
+class AdminManagementScreen extends ConsumerStatefulWidget {
   const AdminManagementScreen({super.key});
 
   @override
-  State<AdminManagementScreen> createState() => _AdminManagementScreenState();
+  ConsumerState<AdminManagementScreen> createState() => _AdminManagementScreenState();
 }
 
-class _AdminManagementScreenState extends State<AdminManagementScreen> {
+class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
   // Estado para la búsqueda y filtros
   final TextEditingController _searchController = TextEditingController();
   String _selectedRoleFilter = 'Todos';
@@ -25,36 +41,45 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
   late List<Admin> _administrators;
   List<Admin> _filteredAdministrators = [];
   
+  // Controlar el estado de carga
+  bool _isLoading = false;
+  String? _errorMessage;
+  
   @override
   void initState() {
     super.initState();
-    // Generar datos de ejemplo
-    _generateSampleData();
-    _applyFilters();
+    // Inicializar la lista de administradores vacía
+    _administrators = [];
+    // Cargar datos reales de administradores
+    _fetchAdmins();
   }
   
-  void _generateSampleData() {
-    final roles = [
-      'Super Administrador', 
-      'Editor de Contenidos', 
-      'Analista'
-    ];
-    
-    _administrators = List.generate(15, (index) {
-      final now = DateTime.now();
-      final daysAgo = index * 5 % 90; // Distribuir fechas a lo largo de 3 meses
-      
-      return Admin(
-        id: 1000 + index,
-        firstName: 'Admin${index + 1}',
-        lastName: 'Apellido${index + 1}',
-        email: 'admin${index + 1}@empresa.com',
-        role: roles[index % roles.length],
-        registrationDate: now.subtract(Duration(days: daysAgo + 30)),
-        lastAccess: index % 3 == 0 ? null : now.subtract(Duration(days: index % 15)),
-        isActive: index % 5 != 0, // Algunos inactivos para demostración
-      );
+  // Método para obtener administradores del repositorio
+  Future<void> _fetchAdmins() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
     });
+    
+    try {
+      // Usar el provider para obtener los administradores
+      final adminData = await ref.read(adminsProvider({
+        'page': _currentPage,
+        'pageSize': _itemsPerPage
+      }).future);
+      
+      setState(() {
+        _administrators = adminData;
+        _isLoading = false;
+        // Aplicar filtros después de cargar los datos
+        _applyFilters();
+      });
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Error al cargar administradores: ${e.toString()}';
+        _isLoading = false;
+      });
+    }
   }
   
   void _applyFilters() {
@@ -101,21 +126,48 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
   
   // Obtener los administradores para la página actual
   List<Admin> get _paginatedAdministrators {
-    final startIndex = (_currentPage - 1) * _itemsPerPage;
-    final endIndex = startIndex + _itemsPerPage;
-    
-    if (startIndex >= _filteredAdministrators.length) {
-      return [];
+    // Si estamos usando filtros, paginar localmente
+    if (_searchController.text.isNotEmpty || 
+        _selectedRoleFilter != 'Todos' || 
+        _selectedStatusFilter != 'Todos') {
+      final startIndex = (_currentPage - 1) * _itemsPerPage;
+      final endIndex = startIndex + _itemsPerPage;
+      
+      if (startIndex >= _filteredAdministrators.length) {
+        return [];
+      }
+      
+      return _filteredAdministrators.sublist(
+        startIndex, 
+        endIndex > _filteredAdministrators.length ? _filteredAdministrators.length : endIndex
+      );
+    } else {
+      // Si no hay filtros, usamos directamente los datos cargados desde la API
+      return _administrators;
     }
-    
-    return _filteredAdministrators.sublist(
-      startIndex, 
-      endIndex > _filteredAdministrators.length ? _filteredAdministrators.length : endIndex
-    );
   }
   
   // Número total de páginas
   int get _totalPages => (_filteredAdministrators.length / _itemsPerPage).ceil();
+  
+  // Método para cambiar de página
+  void _changePage(int newPage) {
+    if (newPage == _currentPage) return;
+    
+    setState(() {
+      _currentPage = newPage;
+    });
+    
+    // Si no hay filtros activos, cargar datos de la nueva página desde la API
+    if (_searchController.text.isEmpty && 
+        _selectedRoleFilter == 'Todos' && 
+        _selectedStatusFilter == 'Todos') {
+      _fetchAdmins();
+    } else {
+      // Si hay filtros, solo aplicamos los filtros a los datos ya cargados
+      _applyFilters();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -133,7 +185,28 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
               color: theme.scaffoldBackgroundColor,
               child: Padding(
                 padding: const EdgeInsets.all(24.0),
-                child: Column(
+                child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _errorMessage != null
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Error',
+                              style: theme.textTheme.headlineSmall?.copyWith(color: Colors.red),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(_errorMessage!),
+                            const SizedBox(height: 16),
+                            ElevatedButton(
+                              onPressed: _fetchAdmins,
+                              child: const Text('Reintentar'),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
@@ -155,26 +228,7 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
                     if (_totalPages > 1)
                       Padding(
                         padding: const EdgeInsets.only(top: 16.0),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.chevron_left),
-                              onPressed: _currentPage > 1
-                                  ? () => setState(() => _currentPage--)
-                                  : null,
-                            ),
-                            const SizedBox(width: 8),
-                            ..._buildPageNumbers(),
-                            const SizedBox(width: 8),
-                            IconButton(
-                              icon: const Icon(Icons.chevron_right),
-                              onPressed: _currentPage < _totalPages
-                                  ? () => setState(() => _currentPage++)
-                                  : null,
-                            ),
-                          ],
-                        ),
+                        child: _buildPageNumbers(),
                       ),
                   ],
                 ),
@@ -611,60 +665,117 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
                     },
                   ),
           ),
+          
+          // Controles de paginación
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: _buildPageNumbers(),
+          ),
         ],
       ),
     );
   }
   
   // Construir los números de página para la paginación
-  List<Widget> _buildPageNumbers() {
-    final List<Widget> pageWidgets = [];
-    
-    // Determinar el rango de páginas a mostrar
-    int startPage = _currentPage - 2;
-    int endPage = _currentPage + 2;
-    
-    if (startPage < 1) {
-      startPage = 1;
-      endPage = startPage + 4;
+  Widget _buildPageNumbers() {
+    if (_totalPages <= 1) {
+      return const SizedBox.shrink();
     }
     
-    if (endPage > _totalPages) {
-      endPage = _totalPages;
-      startPage = endPage - 4;
-      if (startPage < 1) startPage = 1;
+    final pageNumbers = <Widget>[];
+    
+    // Botón anterior
+    pageNumbers.add(
+      IconButton(
+        icon: const Icon(Icons.chevron_left),
+        onPressed: _currentPage > 1
+          ? () => _changePage(_currentPage - 1)
+          : null,
+        style: IconButton.styleFrom(
+          foregroundColor: _currentPage > 1 ? Colors.black : Colors.grey,
+        ),
+      ),
+    );
+    
+    // Números de página
+    const maxVisiblePages = 5;
+    int startPage = 1;
+    int endPage = _totalPages;
+    
+    if (_totalPages > maxVisiblePages) {
+      startPage = _currentPage - 2;
+      endPage = _currentPage + 2;
+      
+      if (startPage < 1) {
+        startPage = 1;
+        endPage = maxVisiblePages;
+      } else if (endPage > _totalPages) {
+        endPage = _totalPages;
+        startPage = _totalPages - maxVisiblePages + 1;
+      }
     }
     
-    // Añadir los números de página
+    // Primera página si no es visible
+    if (startPage > 1) {
+      pageNumbers.add(
+        TextButton(
+          onPressed: () => _changePage(1),
+          child: const Text('1'),
+        ),
+      );
+      
+      if (startPage > 2) {
+        pageNumbers.add(const Text('...'));
+      }
+    }
+    
+    // Páginas visibles
     for (int i = startPage; i <= endPage; i++) {
-      pageWidgets.add(
-        InkWell(
-          onTap: () => setState(() => _currentPage = i),
-          child: Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: i == _currentPage
-                  ? Theme.of(context).colorScheme.primary
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              '$i',
-              style: TextStyle(
-                color: i == _currentPage
-                    ? Theme.of(context).colorScheme.onPrimary
-                    : Theme.of(context).colorScheme.onSurface,
-                fontWeight: i == _currentPage ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
+      pageNumbers.add(
+        TextButton(
+          onPressed: i != _currentPage
+            ? () => _changePage(i)
+            : null,
+          style: TextButton.styleFrom(
+            backgroundColor: i == _currentPage ? Colors.blue.shade100 : null,
+            foregroundColor: i == _currentPage ? Colors.blue.shade700 : null,
           ),
+          child: Text('$i'),
         ),
       );
     }
     
-    return pageWidgets;
+    // Última página si no es visible
+    if (endPage < _totalPages) {
+      if (endPage < _totalPages - 1) {
+        pageNumbers.add(const Text('...'));
+      }
+      
+      pageNumbers.add(
+        TextButton(
+          onPressed: () => _changePage(_totalPages),
+          child: Text('$_totalPages'),
+        ),
+      );
+    }
+    
+    // Botón siguiente
+    pageNumbers.add(
+      IconButton(
+        icon: const Icon(Icons.chevron_right),
+        onPressed: _currentPage < _totalPages
+          ? () => _changePage(_currentPage + 1)
+          : null,
+        style: IconButton.styleFrom(
+          foregroundColor: _currentPage < _totalPages ? Colors.black : Colors.grey,
+        ),
+      ),
+    );
+    
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: pageNumbers,
+    );
   }
   
   // Construir el indicador de estado (activo/inactivo)
