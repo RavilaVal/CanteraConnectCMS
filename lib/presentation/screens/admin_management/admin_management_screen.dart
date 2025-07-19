@@ -1288,38 +1288,120 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
   // Modal para confirmar activación/desactivación de cuenta
   void _showToggleStatusModal(BuildContext context, Admin admin) {
     final bool newStatus = !admin.isActive;
+    bool isLoading = false;
+    String? errorMessage;
     
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(newStatus ? 'Activar Cuenta' : 'Desactivar Cuenta'),
-        content: Text(
-          '¿Está seguro que desea ${newStatus ? "activar" : "desactivar"} la cuenta de ${admin.fullName}?'
-          '${!newStatus ? "\n\nEl administrador no podrá acceder al sistema hasta que se reactive su cuenta." : ""}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              // Aquí se implementaría la lógica para cambiar el estado
-              // Por ahora solo cerramos el diálogo
-              Navigator.pop(context);
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(newStatus ? 'Activar Cuenta' : 'Desactivar Cuenta'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '¿Está seguro que desea ${newStatus ? "activar" : "desactivar"} la cuenta de ${admin.fullName}?'
+                '${!newStatus ? "\n\nEl administrador no podrá acceder al sistema hasta que se reactive su cuenta." : ""}',
+              ),
               
-              // Mostrar mensaje de éxito
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Cuenta ${newStatus ? "activada" : "desactivada"} correctamente')),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: newStatus ? Colors.green : Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: Text('Confirmar ${newStatus ? "Activación" : "Desactivación"}'),
+              // Mostrar mensaje de error si existe
+              if (errorMessage != null)
+                Container(
+                  margin: const EdgeInsets.only(top: 16),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade50,
+                    border: Border.all(color: Colors.red.shade200),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.error_outline, color: Colors.red.shade600, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          errorMessage!,
+                          style: TextStyle(
+                            color: Colors.red.shade700,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: isLoading ? null : () async {
+                setState(() {
+                  isLoading = true;
+                  errorMessage = null;
+                });
+                
+                try {
+                  // Obtener el repositorio usando Riverpod
+                  final adminRepository = ref.read(adminRepositoryProvider);
+                  
+                  // Determinar el nuevo status
+                  final statusValue = newStatus ? 'active' : 'inactive';
+                  
+                  // Llamar al método updateAdmin del repositorio
+                  // Mantener todos los datos iguales excepto el status
+                  await adminRepository.updateAdmin(
+                    id: admin.id,
+                    firstName: admin.firstName,
+                    lastName: admin.lastName,
+                    email: admin.email,
+                    status: statusValue,
+                  );
+                  
+                  // Si llegamos aquí, la operación fue exitosa
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                    
+                    // Mostrar mensaje de éxito
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Cuenta ${newStatus ? "activada" : "desactivada"} correctamente'),
+                        backgroundColor: Colors.green,
+                      ),
+                    );
+                    
+                    // Refrescar la lista de administradores
+                    _fetchAdmins();
+                  }
+                } catch (e) {
+                  // Manejar errores
+                  setState(() {
+                    isLoading = false;
+                    errorMessage = e.toString().replaceAll('Exception: ', '');
+                  });
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: newStatus ? Colors.green : Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              child: isLoading 
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  )
+                : Text('Confirmar ${newStatus ? "Activación" : "Desactivación"}'),
+            ),
+          ],
+        ),
       ),
     );
   }
