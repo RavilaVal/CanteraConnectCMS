@@ -112,6 +112,20 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
     'Analista',
   ];
   
+  // Mapeo de roles de API a roles de display
+  final Map<String, String> _roleApiToDisplay = {
+    'administrator': 'Super Administrador',
+    'content_editor': 'Editor de Contenidos',
+    'analyst': 'Analista',
+  };
+  
+  // Mapeo de roles de display a roles de API
+  final Map<String, String> _roleDisplayToApi = {
+    'Super Administrador': 'administrator',
+    'Editor de Contenidos': 'content_editor',
+    'Analista': 'analyst',
+  };
+  
   final List<String> _statusOptions = [
     'Todos',
     'Activo',
@@ -1034,7 +1048,8 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
     final firstNameController = TextEditingController(text: admin.firstName);
     final lastNameController = TextEditingController(text: admin.lastName);
     final emailController = TextEditingController(text: admin.email);
-    String selectedRole = admin.role;
+    // Convertir el rol de API a rol de display
+    String selectedRole = _roleApiToDisplay[admin.role] ?? 'Super Administrador';
     
     showDialog(
       context: context,
