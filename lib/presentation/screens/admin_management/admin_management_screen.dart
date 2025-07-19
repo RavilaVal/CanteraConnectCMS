@@ -1525,20 +1525,26 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
 void _showResetPasswordModal(BuildContext context, Admin admin) {
   bool generatePassword = true;
   final passwordController = TextEditingController();
+  final formKey = GlobalKey<FormState>();
+  bool isLoading = false;
+  String? errorMessage;
+  bool isPasswordVisible = false;
   
   showDialog(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
         title: const Text('Cambiar Contraseña'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Cambiar la contraseña para ${admin.fullName} (${admin.email})',
-            ),
-            const SizedBox(height: 16),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Cambiar la contraseña para ${admin.fullName} (${admin.email})',
+              ),
+              const SizedBox(height: 16),
             
             // Opciones para cambiar contraseña
             RadioListTile<bool>(
@@ -1571,11 +1577,21 @@ void _showResetPasswordModal(BuildContext context, Admin admin) {
             if (!generatePassword)
               TextFormField(
                 controller: passwordController,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Nueva Contraseña',
                   hintText: 'Ingrese la nueva contraseña',
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      isPasswordVisible ? Icons.visibility_off : Icons.visibility,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        isPasswordVisible = !isPasswordVisible;
+                      });
+                    },
+                  ),
                 ),
-                obscureText: true,
+                obscureText: !isPasswordVisible,
                 validator: (value) {
                   if (!generatePassword && (value == null || value.isEmpty)) {
                     return 'Por favor ingrese una contraseña';
@@ -1586,7 +1602,35 @@ void _showResetPasswordModal(BuildContext context, Admin admin) {
                   return null;
                 },
               ),
-          ],
+              
+              // Mostrar mensaje de error si existe
+              if (errorMessage != null)
+                Container(
+                  margin: const EdgeInsets.only(top: 16),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade50,
+                    border: Border.all(color: Colors.red.shade200),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.error_outline, color: Colors.red.shade600, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          errorMessage!,
+                          style: TextStyle(
+                            color: Colors.red.shade700,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -1594,19 +1638,60 @@ void _showResetPasswordModal(BuildContext context, Admin admin) {
             child: const Text('Cancelar'),
           ),
           ElevatedButton(
-            onPressed: () {
-              // Aquí se implementaría la lógica para cambiar la contraseña
-              // Por ahora solo cerramos el diálogo
-              Navigator.pop(context);
+            onPressed: isLoading ? null : () async {
+              // Validar formulario si se establece contraseña manualmente
+              if (!generatePassword && !formKey.currentState!.validate()) {
+                return;
+              }
               
-              // Mostrar mensaje de éxito
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(generatePassword 
-                  ? 'Se ha enviado un correo con instrucciones para restablecer la contraseña' 
-                  : 'La contraseña ha sido cambiada correctamente')),
-              );
+              setState(() {
+                isLoading = true;
+                errorMessage = null;
+              });
+              
+              try {
+                // Obtener el repositorio usando Riverpod
+                final adminRepository = ref.read(adminRepositoryProvider);
+                
+                // Llamar al método updateAdminPassword del repositorio
+                await adminRepository.updateAdminPassword(
+                  id: admin.id,
+                  autogeneratePassword: generatePassword,
+                  password: generatePassword ? null : passwordController.text.trim(),
+                );
+                
+                // Si llegamos aquí, la operación fue exitosa
+                if (context.mounted) {
+                  Navigator.pop(context);
+                  
+                  // Mostrar mensaje de éxito
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(generatePassword 
+                        ? 'Se ha enviado un correo con instrucciones para restablecer la contraseña' 
+                        : 'La contraseña ha sido cambiada correctamente'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                }
+              } catch (e) {
+                // Manejar errores
+                setState(() {
+                  isLoading = false;
+                  errorMessage = e.toString().replaceAll('Exception: ', '');
+                });
+              }
             },
-            child: const Text('Cambiar Contraseña'),
+            child: isLoading 
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  ),
+                )
+              : const Text('Cambiar Contraseña'),
           ),
         ],
       ),

@@ -232,4 +232,61 @@ class AdminRepository {
     }
   }
 
+  /// Updates an admin's password
+  /// 
+  /// Makes a POST request to the API to update or autogenerate an admin's password
+  Future<Map<String, dynamic>> updateAdminPassword({
+    required int id,
+    required bool autogeneratePassword,
+    String? password,
+  }) async {
+    try {
+      developer.log('Updating password for admin with ID: $id', name: 'AdminRepository');
+      
+      // Get the authentication token from secure storage
+      final token = await _secureStorage.read(key: 'auth_token');
+      
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+      
+      developer.log('Retrieved auth token for update password API call', name: 'AdminRepository');
+      
+      // Prepare request body as JSON
+      final Map<String, dynamic> requestBody = {
+        'autogeneratePassword': autogeneratePassword,
+      };
+      
+      // Only add password to request body if it's not null and not autogenerating
+      if (!autogeneratePassword && password != null) {
+        requestBody['password'] = password;
+      }
+      
+      developer.log('Sending password update data as JSON: ${requestBody.toString()}', name: 'AdminRepository');
+      
+      // Make the POST API call with the token as Bearer token and JSON data
+      final response = await _dio.post(
+        'https://api-cantera-connect.canteradigital.io/api/User/cms/$id/update-password',
+        data: requestBody,
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          contentType: Headers.jsonContentType,
+          responseType: ResponseType.json,
+        ),
+      );
+      
+      developer.log('Update password API response status: ${response.statusCode}', name: 'AdminRepository');
+      developer.log('Update password API response data: ${response.data}', name: 'AdminRepository');
+      
+      return response.data;
+    } catch (e) {
+      developer.log('Error updating admin password: ${e.toString()}', name: 'AdminRepository', error: e);
+      rethrow; // Rethrow to let the caller handle the error
+    }
+  }
+
 }
