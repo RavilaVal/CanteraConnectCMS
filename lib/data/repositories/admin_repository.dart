@@ -67,4 +67,70 @@ class AdminRepository {
       rethrow; // Rethrow to let the caller handle the error
     }
   }
+
+
+  /// Adds a new Admin to the system
+  /// 
+  /// Makes a POST request to the API with the Admin's information
+  Future<Map<String, dynamic>> addAdmin({
+    required String firstName,
+    required String lastName,
+    required String email,
+    required bool autogeneratePassword,
+    String? password,
+  }) async {
+    try {
+      developer.log('Adding new Admin to API', name: 'AdminRepository');
+      
+      // Get the authentication token from secure storage
+      final token = await _secureStorage.read(key: 'auth_token');
+      
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+      
+      developer.log('Retrieved auth token for add admin API call', name: 'AdminRepository');
+      
+      // Prepare request body as JSON
+      final Map<String, dynamic> requestBody = {
+        'fistName': firstName,
+        'lastName': lastName,
+        'email': email,
+        'autogeneratePassword': autogeneratePassword,
+        'role': 'administrator',  // Always 'administrator' as specified
+        'departmentId': 1,
+      };
+      
+      // Add password only if provided and not autogenerating
+      if (!autogeneratePassword && password != null) {
+        requestBody['password'] = password;
+      }
+      
+      developer.log('Sending admin data as JSON: ${requestBody.toString()}', name: 'AdminRepository');
+      
+      // Make the API call with the token as Bearer token and JSON data
+      final response = await _dio.post(
+        'https://api-cantera-connect.canteradigital.io/api/User/cms',
+        data: requestBody,
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          contentType: Headers.jsonContentType,
+          responseType: ResponseType.json,
+        ),
+      );
+      
+      developer.log('Add admin API response status: ${response.statusCode}', name: 'AdminRepository');
+      developer.log('Add admin API response data: ${response.data}', name: 'AdminRepository');
+      
+      return response.data;
+    } catch (e) {
+      developer.log('Error adding admin: ${e.toString()}', name: 'AdminRepository', error: e);
+      rethrow; // Rethrow to let the caller handle the error
+    }
+  }
+  
 }

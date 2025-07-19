@@ -119,13 +119,6 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
     'analyst': 'Analista',
   };
   
-  // Mapeo de roles de display a roles de API
-  final Map<String, String> _roleDisplayToApi = {
-    'Super Administrador': 'administrator',
-    'Editor de Contenidos': 'content_editor',
-    'Analista': 'analyst',
-  };
-  
   final List<String> _statusOptions = [
     'Todos',
     'Activo',
@@ -861,177 +854,241 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
     final firstNameController = TextEditingController();
     final lastNameController = TextEditingController();
     final emailController = TextEditingController();
-    String selectedRole = _roleOptions[1]; // Default: primer rol después de 'Todos'
     bool generatePassword = true;
     final passwordController = TextEditingController();
+    bool isLoading = false;
+    String? errorMessage;
+    bool obscurePassword = true;
     
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Añadir Nuevo Administrador'),
-        content: SizedBox(
-          width: 500,
-          child: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Nombre
-                  TextFormField(
-                    controller: firstNameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Nombre',
-                      hintText: 'Ingrese el nombre',
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Por favor ingrese el nombre';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  
-                  // Apellido
-                  TextFormField(
-                    controller: lastNameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Apellido',
-                      hintText: 'Ingrese el apellido',
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Por favor ingrese el apellido';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  
-                  // Correo electrónico
-                  TextFormField(
-                    controller: emailController,
-                    decoration: const InputDecoration(
-                      labelText: 'Correo Electrónico',
-                      hintText: 'ejemplo@empresa.com',
-                    ),
-                    keyboardType: TextInputType.emailAddress,
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Por favor ingrese el correo electrónico';
-                      }
-                      if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
-                        return 'Por favor ingrese un correo electrónico válido';
-                      }
-                      // Verificar si el correo ya existe
-                      if (_administrators.any((admin) => admin.email.toLowerCase() == value.toLowerCase())) {
-                        return 'Este correo electrónico ya está registrado';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  
-                  // Selector de rol
-                  DropdownButtonFormField<String>(
-                    value: selectedRole,
-                    decoration: const InputDecoration(
-                      labelText: 'Rol',
-                    ),
-                    items: _roleOptions.where((role) => role != 'Todos').map((role) => DropdownMenuItem(
-                      value: role,
-                      child: Text(role),
-                    )).toList(),
-                    onChanged: (value) {
-                      if (value != null) {
-                        selectedRole = value;
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 24),
-                  
-                  // Opciones de contraseña
-                  const Text(
-                    'Configuración de Contraseña',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  
-                  // Opción para generar contraseña automáticamente
-                  RadioListTile<bool>(
-                    title: const Text('Generar contraseña y enviar por correo'),
-                    value: true,
-                    groupValue: generatePassword,
-                    onChanged: (value) {
-                      if (value != null) {
-                        setState(() {
-                          generatePassword = value;
-                        });
-                      }
-                    },
-                  ),
-                  
-                  // Opción para establecer contraseña manualmente
-                  RadioListTile<bool>(
-                    title: const Text('Establecer contraseña manualmente'),
-                    value: false,
-                    groupValue: generatePassword,
-                    onChanged: (value) {
-                      if (value != null) {
-                        setState(() {
-                          generatePassword = value;
-                        });
-                      }
-                    },
-                  ),
-                  
-                  // Campo de contraseña manual (solo visible si se selecciona la opción manual)
-                  if (!generatePassword)
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('Añadir Nuevo Administrador'),
+          content: SizedBox(
+            width: 500,
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Nombre
                     TextFormField(
-                      controller: passwordController,
+                      controller: firstNameController,
                       decoration: const InputDecoration(
-                        labelText: 'Contraseña',
-                        hintText: 'Ingrese la contraseña',
+                        labelText: 'Nombre',
+                        hintText: 'Ingrese el nombre',
                       ),
-                      obscureText: true,
                       validator: (value) {
-                        if (!generatePassword && (value == null || value.isEmpty)) {
-                          return 'Por favor ingrese una contraseña';
-                        }
-                        if (!generatePassword && value!.length < 8) {
-                          return 'La contraseña debe tener al menos 8 caracteres';
+                        if (value == null || value.isEmpty) {
+                          return 'Por favor ingrese el nombre';
                         }
                         return null;
                       },
                     ),
-                ],
+                    const SizedBox(height: 16),
+                    
+                    // Apellido
+                    TextFormField(
+                      controller: lastNameController,
+                      decoration: const InputDecoration(
+                        labelText: 'Apellido',
+                        hintText: 'Ingrese el apellido',
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Por favor ingrese el apellido';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    
+                    // Correo electrónico
+                    TextFormField(
+                      controller: emailController,
+                      decoration: const InputDecoration(
+                        labelText: 'Correo Electrónico',
+                        hintText: 'ejemplo@empresa.com',
+                      ),
+                      keyboardType: TextInputType.emailAddress,
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Por favor ingrese el correo electrónico';
+                        }
+                        if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
+                          return 'Por favor ingrese un correo electrónico válido';
+                        }
+                        // Verificar si el correo ya existe
+                        if (_administrators.any((admin) => admin.email.toLowerCase() == value.toLowerCase())) {
+                          return 'Este correo electrónico ya está registrado';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 24),
+                    
+                    // Opciones de contraseña
+                    const Text(
+                      'Configuración de Contraseña',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    
+                    // Opción para generar contraseña automáticamente
+                    RadioListTile<bool>(
+                      title: const Text('Generar contraseña y enviar por correo'),
+                      value: true,
+                      groupValue: generatePassword,
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() {
+                            generatePassword = value;
+                          });
+                        }
+                      },
+                    ),
+                    
+                    // Opción para establecer contraseña manualmente
+                    RadioListTile<bool>(
+                      title: const Text('Establecer contraseña manualmente'),
+                      value: false,
+                      groupValue: generatePassword,
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() {
+                            generatePassword = value;
+                          });
+                        }
+                      },
+                    ),
+                    
+                    // Campo de contraseña manual (solo visible si se selecciona la opción manual)
+                    if (!generatePassword)
+                      TextFormField(
+                        controller: passwordController,
+                        decoration: InputDecoration(
+                          labelText: 'Contraseña',
+                          hintText: 'Ingrese la contraseña',
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              obscurePassword ? Icons.visibility : Icons.visibility_off,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                obscurePassword = !obscurePassword;
+                              });
+                            },
+                          ),
+                        ),
+                        obscureText: obscurePassword,
+                        validator: (value) {
+                          if (!generatePassword && (value == null || value.isEmpty)) {
+                            return 'Por favor ingrese una contraseña';
+                          }
+                          if (!generatePassword && value!.length < 8) {
+                            return 'La contraseña debe tener al menos 8 caracteres';
+                          }
+                          return null;
+                        },
+                      ),
+                    
+                    // Mostrar mensaje de error si existe
+                    if (errorMessage != null)
+                      Container(
+                        margin: const EdgeInsets.only(top: 16),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade50,
+                          border: Border.all(color: Colors.red.shade200),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.error_outline, color: Colors.red.shade600, size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                errorMessage!,
+                                style: TextStyle(
+                                  color: Colors.red.shade700,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: isLoading ? null : () async {
+                if (formKey.currentState!.validate()) {
+                  setState(() {
+                    isLoading = true;
+                    errorMessage = null;
+                  });
+                  
+                  try {
+                    // Obtener el repositorio usando Riverpod
+                    final adminRepository = ref.read(adminRepositoryProvider);
+                    
+                    // Llamar al método addAdmin del repositorio
+                    await adminRepository.addAdmin(
+                      firstName: firstNameController.text.trim(),
+                      lastName: lastNameController.text.trim(),
+                      email: emailController.text.trim(),
+                      autogeneratePassword: generatePassword,
+                      password: generatePassword ? null : passwordController.text.trim(),
+                    );
+                    
+                    // Si llegamos aquí, la operación fue exitosa
+                    if (context.mounted) {
+                      Navigator.pop(context);
+                      
+                      // Mostrar mensaje de éxito
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Administrador ${firstNameController.text} creado correctamente'),
+                          backgroundColor: Colors.green,
+                        ),
+                      );
+                      
+                      // Refrescar la lista de administradores
+                      _fetchAdmins();
+                    }
+                  } catch (e) {
+                    // Manejar errores
+                    setState(() {
+                      isLoading = false;
+                      errorMessage = e.toString().replaceAll('Exception: ', '');
+                    });
+                  }
+                }
+              },
+              child: isLoading 
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  )
+                : const Text('Crear Administrador'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                // Aquí se implementaría la lógica para crear el administrador
-                // Por ahora solo cerramos el diálogo
-                Navigator.pop(context);
-                
-                // Mostrar mensaje de éxito
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Administrador ${firstNameController.text} creado correctamente')),
-                );
-              }
-            },
-            child: const Text('Crear Administrador'),
-          ),
-        ],
       ),
     ).then((_) {
       // Limpiar controladores
