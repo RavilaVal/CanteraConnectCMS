@@ -1408,125 +1408,53 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
   
   // Modal para confirmar eliminación de administrador
   void _showDeleteAdminModal(BuildContext context, Admin admin) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Eliminar Administrador'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'ADVERTENCIA: Esta acción no se puede deshacer.',
-              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              '¿Está seguro que desea eliminar permanentemente la cuenta de ${admin.fullName}?\n\n'
-              'Todos los datos asociados a este administrador serán eliminados del sistema.',
-            ),
-            const SizedBox(height: 16),
-            // Campo para confirmar con la contraseña del super admin actual
-            const TextField(
-              decoration: InputDecoration(
-                labelText: 'Ingrese su contraseña para confirmar',
-                hintText: 'Su contraseña actual',
-              ),
-              obscureText: true,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              // Aquí se implementaría la lógica para eliminar el administrador
-              // Por ahora solo cerramos el diálogo
-              Navigator.pop(context);
-              
-              // Mostrar mensaje de éxito
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Administrador eliminado correctamente')),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Eliminar Definitivamente'),
-          ),
-        ],
-      ),
-    );
-  }
-  
-  // Modal para restablecer contraseña
-  void _showResetPasswordModal(BuildContext context, Admin admin) {
-    bool generatePassword = true;
-    final passwordController = TextEditingController();
+    bool isLoading = false;
+    String? errorMessage;
     
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
-          title: const Text('Cambiar Contraseña'),
+          title: const Text('Eliminar Administrador'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Cambiar la contraseña para ${admin.fullName} (${admin.email})',
+              const Text(
+                'ADVERTENCIA: Esta acción no se puede deshacer.',
+                style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 16),
-              
-              // Opciones para cambiar contraseña
-              RadioListTile<bool>(
-                title: const Text('Generar contraseña y enviar por correo'),
-                value: true,
-                groupValue: generatePassword,
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() {
-                      generatePassword = value;
-                    });
-                  }
-                },
+              Text(
+                '¿Está seguro que desea eliminar permanentemente la cuenta de ${admin.fullName}?\n\n'
+                'Todos los datos asociados a este administrador serán eliminados del sistema.',
               ),
               
-              RadioListTile<bool>(
-                title: const Text('Establecer contraseña manualmente'),
-                value: false,
-                groupValue: generatePassword,
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() {
-                      generatePassword = value;
-                    });
-                  }
-                },
-              ),
-              
-              // Campo para contraseña manual
-              if (!generatePassword)
-                TextFormField(
-                  controller: passwordController,
-                  decoration: const InputDecoration(
-                    labelText: 'Nueva Contraseña',
-                    hintText: 'Ingrese la nueva contraseña',
+              // Mostrar mensaje de error si existe
+              if (errorMessage != null)
+                Container(
+                  margin: const EdgeInsets.only(top: 16),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade50,
+                    border: Border.all(color: Colors.red.shade200),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  obscureText: true,
-                  validator: (value) {
-                    if (!generatePassword && (value == null || value.isEmpty)) {
-                      return 'Por favor ingrese una contraseña';
-                    }
-                    if (!generatePassword && value!.length < 8) {
-                      return 'La contraseña debe tener al menos 8 caracteres';
-                    }
-                    return null;
-                  },
+                  child: Row(
+                    children: [
+                      Icon(Icons.error_outline, color: Colors.red.shade600, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          errorMessage!,
+                          style: TextStyle(
+                            color: Colors.red.shade700,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
             ],
           ),
@@ -1536,26 +1464,156 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
               child: const Text('Cancelar'),
             ),
             ElevatedButton(
-              onPressed: () {
-                // Aquí se implementaría la lógica para cambiar la contraseña
-                // Por ahora solo cerramos el diálogo
-                Navigator.pop(context);
+              onPressed: isLoading ? null : () async {
+                setState(() {
+                  isLoading = true;
+                  errorMessage = null;
+                });
                 
-                // Mostrar mensaje de éxito
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(generatePassword 
-                    ? 'Se ha enviado un correo con instrucciones para restablecer la contraseña' 
-                    : 'La contraseña ha sido cambiada correctamente')),
-                );
+                try {
+                  // Obtener el repositorio usando Riverpod
+                  final adminRepository = ref.read(adminRepositoryProvider);
+                  
+                  // Llamar al método deleteAdmin del repositorio
+                  await adminRepository.deleteAdmin(id: admin.id);
+                  
+                  // Si llegamos aquí, la operación fue exitosa
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                    
+                    // Mostrar mensaje de éxito
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Administrador ${admin.fullName} eliminado correctamente'),
+                        backgroundColor: Colors.green,
+                      ),
+                    );
+                    
+                    // Refrescar la lista de administradores
+                    _fetchAdmins();
+                  }
+                } catch (e) {
+                  // Manejar errores
+                  setState(() {
+                    isLoading = false;
+                    errorMessage = e.toString().replaceAll('Exception: ', '');
+                  });
+                }
               },
-              child: const Text('Cambiar Contraseña'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              child: isLoading 
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  )
+                : const Text('Eliminar Permanentemente'),
             ),
           ],
         ),
       ),
-    ).then((_) {
-      // Limpiar controlador
-      passwordController.dispose();
-    });
+    );
+  }
+
+// Modal para restablecer contraseña
+void _showResetPasswordModal(BuildContext context, Admin admin) {
+  bool generatePassword = true;
+  final passwordController = TextEditingController();
+  
+  showDialog(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: const Text('Cambiar Contraseña'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Cambiar la contraseña para ${admin.fullName} (${admin.email})',
+            ),
+            const SizedBox(height: 16),
+            
+            // Opciones para cambiar contraseña
+            RadioListTile<bool>(
+              title: const Text('Generar contraseña y enviar por correo'),
+              value: true,
+              groupValue: generatePassword,
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() {
+                    generatePassword = value;
+                  });
+                }
+              },
+            ),
+            
+            RadioListTile<bool>(
+              title: const Text('Establecer contraseña manualmente'),
+              value: false,
+              groupValue: generatePassword,
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() {
+                    generatePassword = value;
+                  });
+                }
+              },
+            ),
+            
+            // Campo para contraseña manual
+            if (!generatePassword)
+              TextFormField(
+                controller: passwordController,
+                decoration: const InputDecoration(
+                  labelText: 'Nueva Contraseña',
+                  hintText: 'Ingrese la nueva contraseña',
+                ),
+                obscureText: true,
+                validator: (value) {
+                  if (!generatePassword && (value == null || value.isEmpty)) {
+                    return 'Por favor ingrese una contraseña';
+                  }
+                  if (!generatePassword && value!.length < 8) {
+                    return 'La contraseña debe tener al menos 8 caracteres';
+                  }
+                  return null;
+                },
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              // Aquí se implementaría la lógica para cambiar la contraseña
+              // Por ahora solo cerramos el diálogo
+              Navigator.pop(context);
+              
+              // Mostrar mensaje de éxito
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(generatePassword 
+                  ? 'Se ha enviado un correo con instrucciones para restablecer la contraseña' 
+                  : 'La contraseña ha sido cambiada correctamente')),
+              );
+            },
+            child: const Text('Cambiar Contraseña'),
+          ),
+        ],
+      ),
+    ),
+  ).then((_) {
+    // Limpiar controlador
+    passwordController.dispose();
+  });
   }
 }

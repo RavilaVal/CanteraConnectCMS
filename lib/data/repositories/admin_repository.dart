@@ -192,4 +192,44 @@ class AdminRepository {
     }
   }
 
+  /// Deletes an admin from the system
+  /// 
+  /// Makes a DELETE request to the API with the admin's ID
+  Future<Map<String, dynamic>> deleteAdmin({required int id}) async {
+    try {
+      developer.log('Deleting admin with ID: $id', name: 'AdminRepository');
+      
+      // Get the authentication token from secure storage
+      final token = await _secureStorage.read(key: 'auth_token');
+      
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+      
+      developer.log('Retrieved auth token for delete admin API call', name: 'AdminRepository');
+      
+      // Make the DELETE API call with the token as Bearer token
+      final response = await _dio.delete(
+        'https://api-cantera-connect.canteradigital.io/api/User/cms/$id',
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          contentType: Headers.jsonContentType,
+          responseType: ResponseType.json,
+        ),
+      );
+      
+      developer.log('Delete admin API response status: ${response.statusCode}', name: 'AdminRepository');
+      developer.log('Delete admin API response data: ${response.data}', name: 'AdminRepository');
+      
+      return response.data;
+    } catch (e) {
+      developer.log('Error deleting admin: ${e.toString()}', name: 'AdminRepository', error: e);
+      rethrow; // Rethrow to let the caller handle the error
+    }
+  }
+
 }
