@@ -133,4 +133,63 @@ class AdminRepository {
     }
   }
   
+
+  /// Updates an existing admin's information
+  /// 
+  /// Makes a PUT request to the API with the admin's updated information
+  Future<Map<String, dynamic>> updateAdmin({
+    required int id,
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String status
+  }) async {
+    try {
+      developer.log('Updating admin with ID: $id', name: 'AdminRepository');
+      
+      // Get the authentication token from secure storage
+      final token = await _secureStorage.read(key: 'auth_token');
+      
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+      
+      developer.log('Retrieved auth token for update admin API call', name: 'AdminRepository');
+      
+      // Prepare request body as JSON
+      final Map<String, dynamic> requestBody = {
+        'firstName': firstName,
+        'lastName': lastName,
+        'email': email,
+        'status': status,
+        'departmentId': 1,
+      };
+      
+      developer.log('Sending updated admin data as JSON: ${requestBody.toString()}', name: 'AdminRepository');
+      
+      // Make the PUT API call with the token as Bearer token and JSON data
+      final response = await _dio.put(
+        'https://api-cantera-connect.canteradigital.io/api/User/cms/$id',
+        data: requestBody,
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          contentType: Headers.jsonContentType,
+          responseType: ResponseType.json,
+        ),
+      );
+      
+      developer.log('Update admin API response status: ${response.statusCode}', name: 'AdminRepository');
+      developer.log('Update admin API response data: ${response.data}', name: 'AdminRepository');
+      
+      return response.data;
+    } catch (e) {
+      developer.log('Error updating admin: ${e.toString()}', name: 'AdminRepository', error: e);
+      rethrow; // Rethrow to let the caller handle the error
+    }
+  }
+
 }

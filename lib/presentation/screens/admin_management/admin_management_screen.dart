@@ -1105,22 +1105,23 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
     final firstNameController = TextEditingController(text: admin.firstName);
     final lastNameController = TextEditingController(text: admin.lastName);
     final emailController = TextEditingController(text: admin.email);
-    // Convertir el rol de API a rol de display
-    String selectedRole = _roleApiToDisplay[admin.role] ?? 'Super Administrador';
+    bool isLoading = false;
+    String? errorMessage;
     
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Editar Administrador'),
-        content: SizedBox(
-          width: 500,
-          child: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('Editar Administrador'),
+          content: SizedBox(
+            width: 500,
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                   // Nombre
                   TextFormField(
                     controller: firstNameController,
@@ -1177,50 +1178,104 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 16),
                   
-                  // Selector de rol
-                  DropdownButtonFormField<String>(
-                    value: selectedRole,
-                    decoration: const InputDecoration(
-                      labelText: 'Rol',
+                  // Mostrar mensaje de error si existe
+                  if (errorMessage != null)
+                    Container(
+                      margin: const EdgeInsets.only(top: 16),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.red.shade50,
+                        border: Border.all(color: Colors.red.shade200),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.error_outline, color: Colors.red.shade600, size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              errorMessage!,
+                              style: TextStyle(
+                                color: Colors.red.shade700,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    items: _roleOptions.where((role) => role != 'Todos').map((role) => DropdownMenuItem(
-                      value: role,
-                      child: Text(role),
-                    )).toList(),
-                    onChanged: (value) {
-                      if (value != null) {
-                        selectedRole = value;
-                      }
-                    },
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: isLoading ? null : () async {
+                if (formKey.currentState!.validate()) {
+                  setState(() {
+                    isLoading = true;
+                    errorMessage = null;
+                  });
+                  
+                  try {
+                    // Obtener el repositorio usando Riverpod
+                    final adminRepository = ref.read(adminRepositoryProvider);
+                    
+                    // Determinar el status actual del admin
+                    final currentStatus = admin.isActive ? 'active' : 'inactive';
+                    
+                    // Llamar al método updateAdmin del repositorio
+                    await adminRepository.updateAdmin(
+                      id: admin.id,
+                      firstName: firstNameController.text.trim(),
+                      lastName: lastNameController.text.trim(),
+                      email: emailController.text.trim(),
+                      status: currentStatus,
+                    );
+                    
+                    // Si llegamos aquí, la operación fue exitosa
+                    if (context.mounted) {
+                      Navigator.pop(context);
+                      
+                      // Mostrar mensaje de éxito
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Administrador ${firstNameController.text} actualizado correctamente'),
+                          backgroundColor: Colors.green,
+                        ),
+                      );
+                      
+                      // Refrescar la lista de administradores
+                      _fetchAdmins();
+                    }
+                  } catch (e) {
+                    // Manejar errores
+                    setState(() {
+                      isLoading = false;
+                      errorMessage = e.toString().replaceAll('Exception: ', '');
+                    });
+                  }
+                }
+              },
+              child: isLoading 
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  )
+                : const Text('Guardar Cambios'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                // Aquí se implementaría la lógica para actualizar el administrador
-                // Por ahora solo cerramos el diálogo
-                Navigator.pop(context);
-                
-                // Mostrar mensaje de éxito
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Administrador ${firstNameController.text} actualizado correctamente')),
-                );
-              }
-            },
-            child: const Text('Guardar Cambios'),
-          ),
-        ],
       ),
     ).then((_) {
       // Limpiar controladores
