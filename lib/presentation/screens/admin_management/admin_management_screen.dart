@@ -30,7 +30,6 @@ class AdminManagementScreen extends ConsumerStatefulWidget {
 class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
   // Estado para la búsqueda y filtros
   final TextEditingController _searchController = TextEditingController();
-  String _selectedRoleFilter = 'Todos';
   String _selectedStatusFilter = 'Todos';
   
   // Datos de paginación
@@ -90,34 +89,17 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
             admin.fullName.toLowerCase().contains(_searchController.text.toLowerCase()) ||
             admin.email.toLowerCase().contains(_searchController.text.toLowerCase());
         
-        // Filtro por rol
-        final roleMatch = _selectedRoleFilter == 'Todos' ||
-            admin.role == _selectedRoleFilter;
-        
         // Filtro por estado
         final statusMatch = _selectedStatusFilter == 'Todos' ||
             (_selectedStatusFilter == 'Activo' && admin.isActive) ||
             (_selectedStatusFilter == 'Inactivo' && !admin.isActive);
         
-        return searchMatch && roleMatch && statusMatch;
+        return searchMatch && statusMatch;
       }).toList();
     });
   }
   
-  // Opciones para filtros
-  final List<String> _roleOptions = [
-    'Todos',
-    'Super Administrador',
-    'Editor de Contenidos',
-    'Analista',
-  ];
-  
-  // Mapeo de roles de API a roles de display
-  final Map<String, String> _roleApiToDisplay = {
-    'administrator': 'Super Administrador',
-    'content_editor': 'Editor de Contenidos',
-    'analyst': 'Analista',
-  };
+
   
   final List<String> _statusOptions = [
     'Todos',
@@ -135,7 +117,6 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
   List<Admin> get _paginatedAdministrators {
     // Si estamos usando filtros, paginar localmente
     if (_searchController.text.isNotEmpty || 
-        _selectedRoleFilter != 'Todos' || 
         _selectedStatusFilter != 'Todos') {
       final startIndex = (_currentPage - 1) * _itemsPerPage;
       final endIndex = startIndex + _itemsPerPage;
@@ -167,7 +148,6 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
     
     // Si no hay filtros activos, cargar datos de la nueva página desde la API
     if (_searchController.text.isEmpty && 
-        _selectedRoleFilter == 'Todos' && 
         _selectedStatusFilter == 'Todos') {
       _fetchAdmins();
     } else {
@@ -500,35 +480,9 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
           // Filtros
           Row(
             children: [
-              // Filtro por rol
-              Expanded(
-                child: DropdownButtonFormField<String>(
-                  value: _selectedRoleFilter,
-                  decoration: InputDecoration(
-                    labelText: 'Filtrar por Rol',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  ),
-                  items: _roleOptions.map((role) => DropdownMenuItem(
-                    value: role,
-                    child: Text(role),
-                  )).toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        _selectedRoleFilter = value;
-                        _applyFilters();
-                      });
-                    }
-                  },
-                ),
-              ),
-              const SizedBox(width: 16),
-              
               // Filtro por estado
-              Expanded(
+              SizedBox(
+                width: 200,
                 child: DropdownButtonFormField<String>(
                   value: _selectedStatusFilter,
                   decoration: InputDecoration(
