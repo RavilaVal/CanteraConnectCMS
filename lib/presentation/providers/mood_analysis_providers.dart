@@ -14,12 +14,18 @@ class MoodAnalysisState {
   final String? errorMessage;
   final List<DailyMoodStats>? dailyTopMoods;
   final List<MoodPercentage>? moodPercentages;
+  final List<Map<String, dynamic>>? dailyMoodFullStats;
+  final bool isLoadingFullStats;
+  final String? fullStatsErrorMessage;
 
   const MoodAnalysisState({
     this.isLoading = false,
     this.errorMessage,
     this.dailyTopMoods,
     this.moodPercentages,
+    this.dailyMoodFullStats,
+    this.isLoadingFullStats = false,
+    this.fullStatsErrorMessage,
   });
 
   /// Creates a copy of this state with the given fields replaced
@@ -28,12 +34,18 @@ class MoodAnalysisState {
     String? errorMessage,
     List<DailyMoodStats>? dailyTopMoods,
     List<MoodPercentage>? moodPercentages,
+    List<Map<String, dynamic>>? dailyMoodFullStats,
+    bool? isLoadingFullStats,
+    String? fullStatsErrorMessage,
   }) {
     return MoodAnalysisState(
       isLoading: isLoading ?? this.isLoading,
       errorMessage: errorMessage ?? this.errorMessage,
       dailyTopMoods: dailyTopMoods ?? this.dailyTopMoods,
       moodPercentages: moodPercentages ?? this.moodPercentages,
+      dailyMoodFullStats: dailyMoodFullStats ?? this.dailyMoodFullStats,
+      isLoadingFullStats: isLoadingFullStats ?? this.isLoadingFullStats,
+      fullStatsErrorMessage: fullStatsErrorMessage ?? this.fullStatsErrorMessage,
     );
   }
 
@@ -101,6 +113,29 @@ class MoodAnalysisNotifier extends StateNotifier<MoodAnalysisState> {
       state = state.copyWith(
         isLoading: false,
         errorMessage: e.toString(),
+      );
+    }
+  }
+
+  /// Fetches daily mood full statistics paginated from the API
+  Future<void> fetchDailyMoodFullStatsPaginated() async {
+    // Set loading state for full stats
+    state = state.copyWith(isLoadingFullStats: true, fullStatsErrorMessage: null);
+
+    try {
+      // Call the repository method
+      final result = await _repository.getDailyMoodFullStatsPaginated();
+
+      // Update state with the fetched data
+      state = state.copyWith(
+        isLoadingFullStats: false,
+        dailyMoodFullStats: result,
+      );
+    } catch (e) {
+      // Update state with error
+      state = state.copyWith(
+        isLoadingFullStats: false,
+        fullStatsErrorMessage: e.toString(),
       );
     }
   }

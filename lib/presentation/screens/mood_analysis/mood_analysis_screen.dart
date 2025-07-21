@@ -32,6 +32,8 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
         endDate: _selectedDateRange.end,
         moodFilter: _selectedMoodFilter,
       );
+      // Cargar datos paginados para la tabla detallada
+      ref.read(moodAnalysisProvider.notifier).fetchDailyMoodFullStatsPaginated();
     });
   }
   
@@ -1013,9 +1015,70 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
     final moodAnalysisState = ref.watch(moodAnalysisProvider);
     final theme = Theme.of(context);
     
+    // Mostrar indicador de carga si está cargando
+    if (moodAnalysisState.isLoadingFullStats) {
+      return Card(
+        elevation: 2,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: const Padding(
+          padding: EdgeInsets.all(32.0),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16),
+                Text('Cargando datos detallados...'),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    
+    // Mostrar error si hay algún error
+    if (moodAnalysisState.fullStatsErrorMessage != null) {
+      return Card(
+        elevation: 2,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.error_outline,
+                  size: 48,
+                  color: theme.colorScheme.error,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Error al cargar datos detallados',
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  moodAnalysisState.fullStatsErrorMessage!,
+                  style: theme.textTheme.bodyMedium,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () {
+                    ref.read(moodAnalysisProvider.notifier).fetchDailyMoodFullStatsPaginated();
+                  },
+                  child: const Text('Reintentar'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    
     // Si no hay datos, mostrar un mensaje
-    if ((moodAnalysisState.dailyTopMoods == null || moodAnalysisState.dailyTopMoods!.isEmpty) &&
-        (moodAnalysisState.moodPercentages == null || moodAnalysisState.moodPercentages!.isEmpty)) {
+    if (moodAnalysisState.dailyMoodFullStats == null || moodAnalysisState.dailyMoodFullStats!.isEmpty) {
       return Card(
         elevation: 2,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -1034,69 +1097,72 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
       );
     }
     
-    // Preparar datos para la tabla usando los datos reales
-    final dailyMoods = moodAnalysisState.dailyTopMoods;
-    final moodPercentages = moodAnalysisState.moodPercentages;
+    // Usar los datos paginados del API
+    final dailyMoodFullStats = moodAnalysisState.dailyMoodFullStats!;
     
-    // Preparar datos para la tabla
+    // Preparar datos para la tabla usando los datos del API paginado
     final List<Map<String, dynamic>> tableData = [];
     
-    // Si tenemos datos diarios, los agregamos a la tabla
-    if (dailyMoods != null && dailyMoods.isNotEmpty) {
-      for (final dailyMood in dailyMoods) {
-        // Parsear la fecha
-        final dateParts = dailyMood.date.split('-');
-        if (dateParts.length == 3) {
-          final date = DateTime(int.parse(dateParts[0]), int.parse(dateParts[1]), int.parse(dateParts[2]));
-          
-          // Buscar los porcentajes para este día
-          final Map<String, double> percentages = {
-            'Feliz': 0.0,
-            'Motivado': 0.0,
-            'Tranquilo': 0.0,
-            'Estresado': 0.0,
-            'Enojado': 0.0,
-          };
-          
-          // Si tenemos datos de porcentajes, los usamos
-          if (moodPercentages != null && moodPercentages.isNotEmpty) {
-            for (final moodPercentage in moodPercentages) {
-              percentages[moodPercentage.mood] = moodPercentage.percentage.toDouble();
-            }
-          }
-          
-          // Calcular el promedio ponderado
-          double promedio = 0.0;
-          double totalResponses = 0.0;
-          
-          promedio += percentages['Feliz']! * 5.0;
-          promedio += percentages['Motivado']! * 4.0;
-          promedio += percentages['Tranquilo']! * 3.0;
-          promedio += percentages['Estresado']! * 2.0;
-          promedio += percentages['Enojado']! * 1.0;
-          
-          // Normalizar el promedio a una escala de 1-5
-          if (percentages.values.fold(0.0, (prev, e) => prev + e) > 0) {
-            promedio = promedio / 100;
-          }
-          
-          // Estimar el número de respuestas (esto es un ejemplo, en un caso real vendría del API)
-          totalResponses = 50.0; // Valor de ejemplo
-          
-          // No es necesario convertir totalResponses a double porque no se usa en operaciones que requieran double
-          
-          tableData.add({
-            'fecha': date,
-            'promedio': promedio,
-            'respuestas': totalResponses,
-            'feliz': percentages['Feliz']!,
-            'motivado': percentages['Motivado']!,
-            'tranquilo': percentages['Tranquilo']!,
-            'estresado': percentages['Estresado']!,
-            'enojado': percentages['Enojado']!,
-          });
+    for (final dayData in dailyMoodFullStats) {
+      // Parsear la fecha
+      final dateString = dayData['date'] as String;
+      DateTime? date;
+      try {
+        date = DateTime.parse(dateString);
+      } catch (e) {
+        // Si no se puede parsear la fecha, usar la fecha actual
+        date = DateTime.now();
+      }
+      
+      final totalEmotions = dayData['totalEmotions'] as int;
+      final topMood = dayData['topMood'] as String;
+      final moods = dayData['moods'] as List<dynamic>;
+      
+      // Crear mapa de porcentajes para cada emoción
+      final Map<String, double> percentages = {
+        'Feliz': 0.0,
+        'Motivado': 0.0,
+        'Tranquilo': 0.0,
+        'Estresado': 0.0,
+        'Enojado': 0.0,
+      };
+      
+      // Llenar los porcentajes con los datos del API
+      for (final mood in moods) {
+        final moodMap = mood as Map<String, dynamic>;
+        final moodName = moodMap['mood'] as String;
+        final percentage = (moodMap['percentage'] as int).toDouble();
+        
+        if (percentages.containsKey(moodName)) {
+          percentages[moodName] = percentage;
         }
       }
+      
+      // Calcular el promedio ponderado (escala invertida según el cambio del usuario)
+      double promedio = 0.0;
+      
+      promedio += percentages['Feliz']! * 1.0;
+      promedio += percentages['Motivado']! * 2.0;
+      promedio += percentages['Tranquilo']! * 3.0;
+      promedio += percentages['Estresado']! * 4.0;
+      promedio += percentages['Enojado']! * 5.0;
+      
+      // Normalizar el promedio a una escala de 1-5
+      if (percentages.values.fold(0.0, (prev, e) => prev + e) > 0) {
+        promedio = promedio / 100;
+      }
+      
+      tableData.add({
+        'fecha': date,
+        'promedio': promedio,
+        'respuestas': totalEmotions,
+        'topMood': topMood,
+        'feliz': percentages['Feliz']!,
+        'motivado': percentages['Motivado']!,
+        'tranquilo': percentages['Tranquilo']!,
+        'estresado': percentages['Estresado']!,
+        'enojado': percentages['Enojado']!,
+      });
     }
     
     return Card(
@@ -1169,7 +1235,7 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Row(
+            /* Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 IconButton(
@@ -1188,7 +1254,7 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
                   },
                 ),
               ],
-            ),
+            ), */
           ],
         ),
       ),

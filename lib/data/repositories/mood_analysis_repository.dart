@@ -121,4 +121,109 @@ class MoodAnalysisRepository {
       rethrow; // Rethrow to let the caller handle the error
     }
   }
+
+  /// Fetches daily mood full statistics paginated from the API
+  /// 
+  /// Makes a GET request to the paginated API and returns a list of daily mood statistics.
+  /// Each item contains:
+  /// - date: String - The date of the statistics
+  /// - totalEmotions: int - Total number of emotions recorded
+  /// - topMood: String - The most frequent mood for that date
+  /// - moods: List of mood objects with mood name, count, and percentage
+  /// 
+  /// Uses page=1 and page_size=100 by default
+  Future<List<Map<String, dynamic>>> getDailyMoodFullStatsPaginated() async {
+    try {
+      developer.log('Fetching daily mood full stats paginated from API', 
+        name: 'MoodAnalysisRepository');
+      
+      // Get the authentication token from secure storage
+      final token = await _secureStorage.read(key: 'auth_token');
+      
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+      
+      developer.log('Retrieved auth token for daily mood full stats paginated API call', 
+        name: 'MoodAnalysisRepository');
+      
+      // Configure request options with timeout and authentication
+      final options = Options(
+        headers: {
+          'Authorization': 'Bearer $token',
+        },
+        contentType: Headers.jsonContentType,
+        responseType: ResponseType.json,
+        sendTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 10),
+      );
+      
+      // API URL with pagination parameters
+      const String url = 'https://api-cantera-connect.canteradigital.io/api/Emotion/stats/daily-mood-full-stats-paginated?page=1&page_size=100';
+      
+      developer.log('Making GET request to: $url', 
+        name: 'MoodAnalysisRepository');
+      
+      // Make the API call with the token as Bearer token
+      final response = await _dio.get(
+        url,
+        options: options,
+      ).timeout(
+        const Duration(seconds: 15),
+        onTimeout: () {
+          throw TimeoutException('La solicitud tardó demasiado en completarse');
+        },
+      );
+      
+      developer.log('Daily mood full stats paginated API response status: ${response.statusCode}', 
+        name: 'MoodAnalysisRepository');
+      developer.log('Daily mood full stats paginated API response data: ${response.data}', 
+        name: 'MoodAnalysisRepository');
+      
+      // Parse the response data
+      final Map<String, dynamic> responseData = response.data as Map<String, dynamic>;
+      
+      if (responseData.isEmpty || !responseData.containsKey('data')) {
+        throw Exception('La respuesta del API no contiene el campo data');
+      }
+      
+      // Extract the data list from the response
+      final List<dynamic> dataList = responseData['data'] as List<dynamic>;
+      
+      // Convert to List<Map<String, dynamic>> and validate structure
+      final List<Map<String, dynamic>> dailyMoodStats = dataList.map((item) {
+        final Map<String, dynamic> itemMap = item as Map<String, dynamic>;
+        
+        // Validate required fields
+        if (!itemMap.containsKey('date') || 
+            !itemMap.containsKey('totalEmotions') || 
+            !itemMap.containsKey('topMood') || 
+            !itemMap.containsKey('moods')) {
+          throw Exception('Estructura de datos inválida en la respuesta del API');
+        }
+        
+        // Validate moods structure
+        final List<dynamic> moods = itemMap['moods'] as List<dynamic>;
+        for (final mood in moods) {
+          final Map<String, dynamic> moodMap = mood as Map<String, dynamic>;
+          if (!moodMap.containsKey('mood') || 
+              !moodMap.containsKey('count') || 
+              !moodMap.containsKey('percentage')) {
+            throw Exception('Estructura de datos inválida en el campo moods');
+          }
+        }
+        
+        return itemMap;
+      }).toList();
+      
+      developer.log('Successfully loaded daily mood full stats paginated: ${dailyMoodStats.length} items', 
+        name: 'MoodAnalysisRepository');
+      
+      return dailyMoodStats;
+    } catch (e) {
+      developer.log('Error fetching daily mood full stats paginated: ${e.toString()}', 
+        name: 'MoodAnalysisRepository', error: e);
+      rethrow; // Rethrow to let the caller handle the error
+    }
+  }
 }
