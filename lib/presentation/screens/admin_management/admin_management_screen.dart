@@ -596,7 +596,7 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
                 Expanded(flex: 2, child: Text('Rol', style: theme.textTheme.titleSmall)),
                 Expanded(flex: 2, child: Text('Fecha Creación', style: theme.textTheme.titleSmall)),
                 Expanded(flex: 1, child: Text('Estado', style: theme.textTheme.titleSmall)),
-                Expanded(flex: 2, child: Text('Acciones', style: theme.textTheme.titleSmall)),
+                Expanded(flex: 2, child: Center(child: Text('Acciones', style: theme.textTheme.titleSmall))),
               ],
             ),
           ),
@@ -808,7 +808,7 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
   // Construir los botones de acción para cada fila
   Widget _buildActionButtons(BuildContext context, Admin admin) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         // Botón de editar
         IconButton(
