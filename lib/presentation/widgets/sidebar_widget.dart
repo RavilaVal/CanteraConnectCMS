@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'dart:developer' as developer;
 
 class SidebarWidget extends StatelessWidget {
   final String currentRoute;
@@ -9,6 +11,9 @@ class SidebarWidget extends StatelessWidget {
     super.key,
     required this.currentRoute,
   });
+  
+  // Secure storage instance for token management
+  static const _secureStorage = FlutterSecureStorage();
 
   @override
   Widget build(BuildContext context) {
@@ -67,12 +72,6 @@ class SidebarWidget extends StatelessWidget {
                 ),
                 _buildNavItem(
                   context, 
-                  'Configuración', 
-                  Icons.settings_rounded,
-                  route: '/settings',
-                ),
-                _buildNavItem(
-                  context, 
                   'Gestión de Administradores', 
                   Icons.admin_panel_settings_rounded,
                   route: '/admin-management',
@@ -92,9 +91,7 @@ class SidebarWidget extends StatelessWidget {
                   context, 
                   'Cerrar Sesión', 
                   Icons.logout_rounded,
-                  onTap: () {
-                    // TODO: Implementar lógica de cierre de sesión
-                  },
+                  onTap: () => _showLogoutConfirmation(context),
                 ),
               ],
             ),
@@ -157,5 +154,110 @@ class SidebarWidget extends StatelessWidget {
         ),
       ),
     );
+  }
+  
+  /// Shows a confirmation dialog for logout
+  void _showLogoutConfirmation(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        final theme = Theme.of(context);
+        final colorScheme = theme.colorScheme;
+        
+        return AlertDialog(
+          title: Text(
+            'Confirmar Cierre de Sesión',
+            style: GoogleFonts.montserrat(
+              fontWeight: FontWeight.w600,
+              color: colorScheme.onSurface,
+            ),
+          ),
+          content: Text(
+            '¿Estás seguro de que deseas cerrar sesión? Tendrás que volver a iniciar sesión para acceder al sistema.',
+            style: GoogleFonts.openSans(
+              color: colorScheme.onSurface.withOpacity(0.8),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop(); // Close dialog
+              },
+              child: Text(
+                'Cancelar',
+                style: GoogleFonts.openSans(
+                  color: colorScheme.onSurface.withOpacity(0.6),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.of(context).pop(); // Close dialog
+                _performLogout(context); // Perform logout
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: colorScheme.error,
+                foregroundColor: colorScheme.onError,
+              ),
+              child: Text(
+                'Cerrar Sesión',
+                style: GoogleFonts.openSans(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+  
+  /// Performs the actual logout process
+  Future<void> _performLogout(BuildContext context) async {
+    try {
+      developer.log('Starting logout process', name: 'SidebarWidget');
+      
+      // Clear all stored authentication data
+      await _secureStorage.delete(key: 'auth_token');
+      await _secureStorage.delete(key: 'token_expires_in');
+      await _secureStorage.delete(key: 'token_timestamp');
+      
+      developer.log('Authentication tokens cleared from secure storage', name: 'SidebarWidget');
+      
+      // Navigate to login screen and clear navigation history
+      if (context.mounted) {
+        context.go('/login');
+        developer.log('Redirected to login screen with history cleared', name: 'SidebarWidget');
+        
+        // Show success message
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Sesión cerrada exitosamente',
+              style: GoogleFonts.openSans(),
+            ),
+            backgroundColor: Colors.green,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      developer.log('Error during logout: ${e.toString()}', name: 'SidebarWidget', error: e);
+      
+      // Show error message if something goes wrong
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Error al cerrar sesión. Inténtalo de nuevo.',
+              style: GoogleFonts.openSans(),
+            ),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
   }
 }

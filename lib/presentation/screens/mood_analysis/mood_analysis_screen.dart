@@ -976,7 +976,7 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
       for (final mood in moods) {
         final moodMap = mood as Map<String, dynamic>;
         final moodName = moodMap['mood'] as String;
-        final percentage = (moodMap['percentage'] as int).toDouble();
+        final percentage = (moodMap['percentage'] as double);
         
         if (percentages.containsKey(moodName)) {
           percentages[moodName] = percentage;

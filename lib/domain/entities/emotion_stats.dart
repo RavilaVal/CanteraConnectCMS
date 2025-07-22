@@ -4,7 +4,7 @@ class EmotionStats {
   final String mood;
   
   /// The percentage of users with this emotion
-  final int percentage;
+  final double percentage;
   
   /// The count of users with this emotion
   final int count;
@@ -24,7 +24,7 @@ class EmotionStats {
   factory EmotionStats.fromJson(Map<String, dynamic> json) {
     return EmotionStats(
       mood: json['mood'] as String,
-      percentage: json['percentage'] as int,
+      percentage: json['percentage'] as double,
       count: json['count'] as int,
       score: json['score'] as int,
     );
