@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/mood_analysis_providers.dart';
+import '../../widgets/sidebar_widget.dart';
 
 class MoodAnalysisScreen extends ConsumerStatefulWidget {
   const MoodAnalysisScreen({super.key});
@@ -63,7 +62,7 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
       body: Row(
         children: [
           // Sidebar navigation
-          _buildSidebar(context),
+          const SidebarWidget(currentRoute: '/mood-analysis'),
           
           // Main content area
           Expanded(
@@ -136,161 +135,7 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
       ),
     );
   }
-  
-  Widget _buildSidebar(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    
-    return Container(
-      width: 280,
-      color: colorScheme.primary,
-      child: Column(
-        children: [
-          // App logo/title
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            alignment: Alignment.center,
-            child: Text(
-              'CanteraConnect',
-              style: GoogleFonts.montserrat(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onPrimary,
-              ),
-            ),
-          ),
-          
-          const Divider(color: Colors.white24, height: 1),
-          
-          // Navigation items
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                _buildNavItem(
-                  context, 
-                  'Dashboard', 
-                  Icons.dashboard_rounded,
-                  onTap: () {
-                    // Navegar al dashboard
-                    context.go('/dashboard');
-                  },
-                ),
-                _buildNavItem(
-                  context, 
-                  'Análisis de Estados de Ánimo', 
-                  Icons.analytics_rounded,
-                  isSelected: true,
-                  onTap: () {},
-                ),
-                _buildNavItem(
-                  context, 
-                  'Gestión de Trabajadores', 
-                  Icons.people_alt_rounded,
-                  onTap: () {},
-                ),
-                _buildNavItem(
-                  context, 
-                  'Tablón de Anuncios', 
-                  Icons.announcement_rounded,
-                  onTap: () {},
-                ),
-                _buildNavItem(
-                  context, 
-                  'Configuración', 
-                  Icons.settings_rounded,
-                  onTap: () {},
-                ),
-                _buildNavItem(
-                  context, 
-                  'Gestión de Administradores', 
-                  Icons.admin_panel_settings_rounded,
-                  onTap: () {
-                    // Navegar a la pantalla de gestión de administradores
-                    context.go('/admin-management');
-                  },
-                ),
-              ],
-            ),
-          ),
-          
-          // User info and logout
-          Container(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                const Divider(color: Colors.white24, height: 1),
-                const SizedBox(height: 16),
-                _buildNavItem(
-                  context, 
-                  'Cerrar Sesión', 
-                  Icons.logout_rounded,
-                  onTap: () {},
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-  
-  Widget _buildNavItem(
-    BuildContext context, 
-    String title, 
-    IconData icon, 
-    {bool isSelected = false, 
-    required VoidCallback onTap}
-  ) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    
-    return Material(
-      color: isSelected 
-        ? colorScheme.primary.withOpacity(0.2) 
-        : Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 16, 
-            vertical: 12,
-          ),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                color: colorScheme.onPrimary,
-                size: 24,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  title,
-                  style: GoogleFonts.openSans(
-                    fontSize: 16,
-                    fontWeight: isSelected 
-                      ? FontWeight.bold 
-                      : FontWeight.normal,
-                    color: colorScheme.onPrimary,
-                  ),
-                ),
-              ),
-              if (isSelected)
-                Container(
-                  width: 4,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: colorScheme.secondary,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+
   
   Widget _buildFilterPanel(BuildContext context) {
     final theme = Theme.of(context);

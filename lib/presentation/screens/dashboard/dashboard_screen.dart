@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/dashboard_providers.dart';
 import '../../../domain/entities/daily_mood_stats.dart';
 import '../../../domain/entities/mood_percentage.dart';
+import '../../widgets/sidebar_widget.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -40,7 +40,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       body: Row(
         children: [
           // Sidebar navigation
-          _buildSidebar(context),
+          const SidebarWidget(currentRoute: '/dashboard'),
           
           // Main content area
           Expanded(
@@ -78,165 +78,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ),
     );
   }
-  
-  Widget _buildSidebar(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    
-    return Container(
-      width: 280,
-      color: colorScheme.primary,
-      child: Column(
-        children: [
-          // App logo/title
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            alignment: Alignment.center,
-            child: Text(
-              'CanteraConnect',
-              style: GoogleFonts.montserrat(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onPrimary,
-              ),
-            ),
-          ),
-          
-          const Divider(color: Colors.white24, height: 1),
-          
-          // Navigation items
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                _buildNavItem(
-                  context, 
-                  'Dashboard', 
-                  Icons.dashboard_rounded,
-                  isSelected: true,
-                  onTap: () {},
-                ),
-                _buildNavItem(
-                  context, 
-                  'Análisis de Estados de Ánimo', 
-                  Icons.analytics_rounded,
-                  onTap: () {
-                    // Navegar a la pantalla de análisis de estados de ánimo
-                    context.go('/mood-analysis');
-                  },
-                ),
-                _buildNavItem(
-                  context, 
-                  'Gestión de Trabajadores', 
-                  Icons.people_alt_rounded,
-                  onTap: () {
-                    // Navegar a la pantalla de gestión de trabajadores
-                    context.go('/worker-management');
-                  },
-                ),
-                _buildNavItem(
-                  context, 
-                  'Tablón de Anuncios', 
-                  Icons.announcement_rounded,
-                  onTap: () {
-                    // Navegar a la pantalla de tablón de anuncios
-                    context.go('/announcements');
-                  },
-                ),
-                _buildNavItem(
-                  context, 
-                  'Configuración', 
-                  Icons.settings_rounded,
-                  onTap: () {},
-                ),
-                _buildNavItem(
-                  context, 
-                  'Gestión de Administradores', 
-                  Icons.admin_panel_settings_rounded,
-                  onTap: () {
-                    // Navegar a la pantalla de gestión de administradores
-                    context.go('/admin-management');
-                  },
-                ),
-              ],
-            ),
-          ),
-          
-          // User info and logout
-          Container(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                const Divider(color: Colors.white24, height: 1),
-                const SizedBox(height: 16),
-                _buildNavItem(
-                  context, 
-                  'Cerrar Sesión', 
-                  Icons.logout_rounded,
-                  onTap: () {},
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-  
-  Widget _buildNavItem(
-    BuildContext context, 
-    String title, 
-    IconData icon, 
-    {bool isSelected = false, 
-    required VoidCallback onTap}
-  ) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    
-    return Material(
-      color: isSelected 
-          ? colorScheme.primaryContainer.withOpacity(0.2) 
-          : Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        hoverColor: colorScheme.primaryContainer.withOpacity(0.1),
-        splashColor: colorScheme.primaryContainer.withOpacity(0.1),
-        highlightColor: colorScheme.primaryContainer.withOpacity(0.1),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              Icon(
-                icon, 
-                color: colorScheme.onPrimary.withOpacity(isSelected ? 1 : 0.7),
-                size: 24,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  title,
-                  style: GoogleFonts.openSans(
-                    fontSize: 16,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                    color: colorScheme.onPrimary.withOpacity(isSelected ? 1 : 0.7),
-                  ),
-                ),
-              ),
-              if (isSelected)
-                Container(
-                  width: 4,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: colorScheme.secondary,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+
   
   Widget _buildKpiCards(BuildContext context) {
     final topMoodAsync = ref.watch(todayTopMoodProvider);

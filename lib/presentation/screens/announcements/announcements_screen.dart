@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:dio/dio.dart';
@@ -8,6 +6,7 @@ import 'dart:developer' as developer;
 
 import '../../../data/repositories/announcement_repository.dart';
 import '../../../domain/entities/announcement.dart';
+import '../../widgets/sidebar_widget.dart';
 
 class AnnouncementsScreen extends StatefulWidget {
   const AnnouncementsScreen({super.key});
@@ -91,7 +90,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       body: Row(
         children: [
           // Sidebar navigation
-          _buildSidebar(context),
+          const SidebarWidget(currentRoute: '/announcements'),
           
           // Main content area
           Expanded(
@@ -128,168 +127,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       ),
     );
   }
-  
-  Widget _buildSidebar(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    
-    return Container(
-      width: 280,
-      color: colorScheme.primary,
-      child: Column(
-        children: [
-          // App logo/title
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            alignment: Alignment.center,
-            child: Text(
-              'CanteraConnect',
-              style: GoogleFonts.montserrat(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onPrimary,
-              ),
-            ),
-          ),
-          
-          const Divider(color: Colors.white24, height: 1),
-          
-          // Navigation items
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                _buildNavItem(
-                  context, 
-                  'Dashboard', 
-                  Icons.dashboard_rounded,
-                  onTap: () {
-                    context.go('/dashboard');
-                  },
-                ),
-                _buildNavItem(
-                  context, 
-                  'Análisis de Estados de Ánimo', 
-                  Icons.analytics_rounded,
-                  onTap: () {
-                    context.go('/mood-analysis');
-                  },
-                ),
-                _buildNavItem(
-                  context, 
-                  'Gestión de Trabajadores', 
-                  Icons.people_alt_rounded,
-                  onTap: () {
-                    context.go('/worker-management');
-                  },
-                ),
-                _buildNavItem(
-                  context, 
-                  'Tablón de Anuncios', 
-                  Icons.announcement_rounded,
-                  isSelected: true,
-                  onTap: () {
-                    context.go('/announcements');
-                  },
-                ),
-                _buildNavItem(
-                  context, 
-                  'Configuración', 
-                  Icons.settings_rounded,
-                  onTap: () {},
-                ),
-                _buildNavItem(
-                  context, 
-                  'Gestión de Administradores', 
-                  Icons.admin_panel_settings_rounded,
-                  onTap: () {
-                    // Navegar a la pantalla de gestión de administradores
-                    context.go('/admin-management');
-                  },
-                ),
-              ],
-            ),
-          ),
-          
-          // Logout button
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: OutlinedButton.icon(
-              onPressed: () {
-                context.go('/login');
-              },
-              icon: const Icon(Icons.logout, color: Colors.white70),
-              label: Text(
-                'Cerrar Sesión',
-                style: TextStyle(color: colorScheme.onPrimary.withOpacity(0.9)),
-              ),
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: colorScheme.onPrimary.withOpacity(0.3)),
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-                minimumSize: const Size(double.infinity, 0),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-  
-  Widget _buildNavItem(
-    BuildContext context, 
-    String title, 
-    IconData icon, 
-    {bool isSelected = false, 
-    required VoidCallback onTap}
-  ) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    
-    return Material(
-      color: isSelected 
-          ? colorScheme.primaryContainer.withOpacity(0.2)
-          : Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                color: isSelected 
-                    ? colorScheme.onPrimary
-                    : colorScheme.onPrimary.withOpacity(0.7),
-                size: 24,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    color: isSelected 
-                        ? colorScheme.onPrimary
-                        : colorScheme.onPrimary.withOpacity(0.7),
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-              if (isSelected)
-                Container(
-                  width: 4,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: colorScheme.onPrimary,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+
 
   Widget _buildHeader(BuildContext context) {
     final theme = Theme.of(context);

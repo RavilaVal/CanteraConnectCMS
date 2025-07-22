@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/entities/admin.dart';
 import '../../../data/repositories/admin_repository.dart';
+import '../../widgets/sidebar_widget.dart';
 
 // Provider for AdminRepository
 final adminRepositoryProvider = Provider<AdminRepository>((ref) {
@@ -163,8 +162,8 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
     return Scaffold(
       body: Row(
         children: [
-          // Sidebar navigation
-          _buildSidebar(context),
+        // Sidebar navigation
+        const SidebarWidget(currentRoute: '/admin-management'),
           
           // Main content area
           Expanded(
@@ -226,199 +225,7 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
       ),
     );
   }
-  
-  Widget _buildSidebar(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    
-    return Container(
-      width: 280,
-      color: colorScheme.primary,
-      child: Column(
-        children: [
-          // App logo/title
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            alignment: Alignment.center,
-            child: Text(
-              'CanteraConnect',
-              style: GoogleFonts.montserrat(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onPrimary,
-              ),
-            ),
-          ),
-          
-          const Divider(color: Colors.white24, height: 1),
-          
-          // Navigation items
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                _buildNavItem(
-                  context, 
-                  'Dashboard', 
-                  Icons.dashboard_rounded,
-                  onTap: () {
-                    context.go('/dashboard');
-                  },
-                ),
-                _buildNavItem(
-                  context, 
-                  'Análisis de Estados de Ánimo', 
-                  Icons.analytics_rounded,
-                  onTap: () {
-                    context.go('/mood-analysis');
-                  },
-                ),
-                _buildNavItem(
-                  context, 
-                  'Gestión de Trabajadores', 
-                  Icons.people_alt_rounded,
-                  onTap: () {
-                    context.go('/worker-management');
-                  },
-                ),
-                _buildNavItem(
-                  context, 
-                  'Tablón de Anuncios', 
-                  Icons.announcement_rounded,
-                  onTap: () {
-                    context.go('/announcements');
-                  },
-                ),
-                _buildNavItem(
-                  context, 
-                  'Gestión de Administradores', 
-                  Icons.admin_panel_settings_rounded,
-                  isSelected: true,
-                  onTap: () {
-                    // Ya estamos en esta pantalla
-                  },
-                ),
-                _buildNavItem(
-                  context, 
-                  'Configuración', 
-                  Icons.settings_rounded,
-                  onTap: () {},
-                ),
-              ],
-            ),
-          ),
-          
-          // User profile section
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: colorScheme.primaryContainer.withOpacity(0.3),
-            ),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: colorScheme.secondaryContainer,
-                  child: Icon(
-                    Icons.person,
-                    color: colorScheme.onSecondaryContainer,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Admin Principal',
-                        style: TextStyle(
-                          color: colorScheme.onPrimary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        'Super Administrador',
-                        style: TextStyle(
-                          color: colorScheme.onPrimary.withOpacity(0.7),
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.logout_rounded, size: 20),
-                  color: colorScheme.onPrimary,
-                  onPressed: () {
-                    // Cerrar sesión y volver a la pantalla de login
-                    context.go('/login');
-                  },
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-  
-  Widget _buildNavItem(
-    BuildContext context, 
-    String title, 
-    IconData icon, 
-    {bool isSelected = false, 
-    required VoidCallback onTap}
-  ) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    
-    return Material(
-      color: isSelected 
-          ? colorScheme.primaryContainer.withOpacity(0.3)
-          : Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 16.0,
-            vertical: 12.0,
-          ),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                color: isSelected 
-                    ? colorScheme.onPrimary
-                    : colorScheme.onPrimary.withOpacity(0.7),
-                size: 22,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    color: isSelected 
-                        ? colorScheme.onPrimary
-                        : colorScheme.onPrimary.withOpacity(0.7),
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  ),
-                ),
-              ),
-              if (isSelected)
-                Container(
-                  width: 4,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: colorScheme.onPrimary,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+
   
   // Construir la barra de herramientas con búsqueda y filtros
   Widget _buildToolbar(BuildContext context) {
