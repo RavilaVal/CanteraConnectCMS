@@ -17,7 +17,7 @@ class AdminRepository {
   /// Fetches workers from the API with pagination
   /// 
   /// Makes a GET request to the API and returns a list of Admin entities
-  Future<List<Admin>> getAdmins({int page = 1, int pageSize = 10}) async {
+  Future<List<Admin>> getAdmins({int page = 1, int pageSize = 1000}) async {
     try {
       developer.log('Fetching admins from API', name: 'AdminRepository');
       

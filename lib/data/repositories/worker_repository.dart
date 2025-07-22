@@ -18,7 +18,7 @@ class WorkerRepository {
   /// Fetches workers from the API with pagination
   /// 
   /// Makes a GET request to the API and returns a list of Worker entities
-  Future<List<Worker>> getWorkers({int page = 1, int pageSize = 10}) async {
+  Future<List<Worker>> getWorkers({int page = 1, int pageSize = 1000}) async {
     try {
       developer.log('Fetching workers from API', name: 'WorkerRepository');
       

@@ -14,7 +14,7 @@ class AnnouncementRepository {
     _dio = dio ?? Dio(),
     _secureStorage = secureStorage ?? const FlutterSecureStorage();
   
-  Future<List<Announcement>> getAnnouncements({int page = 1, int pageSize = 10}) async {
+  Future<List<Announcement>> getAnnouncements({int page = 1, int pageSize = 100}) async {
     try {
       developer.log('Fetching announcements from API', name: 'AnnouncementRepository');
       
