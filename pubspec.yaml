@@ -58,6 +58,9 @@ dependencies:
   
   # Secure storage
   flutter_secure_storage: ^9.0.0
+  
+  # File picker (better for web)
+  file_picker: ^8.0.0+1
 
 dev_dependencies:
   flutter_test:

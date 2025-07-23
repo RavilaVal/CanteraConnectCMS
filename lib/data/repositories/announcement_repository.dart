@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:developer' as developer;
+import 'dart:typed_data';
 import '../../domain/entities/announcement.dart';
 
 class AnnouncementRepository {
@@ -62,7 +63,12 @@ class AnnouncementRepository {
     }
   }
   
-  Future<Announcement> createAnnouncement({required String title, required String content}) async {
+  Future<Announcement> createAnnouncement({
+    required String title, 
+    required String content,
+    Uint8List? imageBytes,
+    String? imageName,
+  }) async {
     try {
       developer.log('Creating new announcement', name: 'AnnouncementRepository');
       
@@ -81,6 +87,78 @@ class AnnouncementRepository {
         'Title': title,
         'Content': content,
       });
+      
+      // Make the API call with the token as Bearer token and form-data
+      final response = await _dio.post(
+        'https://api-cantera-connect.canteradigital.io/api/Announcement',
+        data: formData,
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+          },
+          responseType: ResponseType.json,
+        ),
+      );
+      
+      developer.log('Create announcement API response status: ${response.statusCode}', name: 'AnnouncementRepository');
+      developer.log('Create announcement API response data: ${response.data}', name: 'AnnouncementRepository');
+      
+      // Parse the response data
+      final data = response.data;
+      
+      // Create and return the new announcement object
+      final announcement = Announcement(
+        id: data['id'].toString(),
+        title: data['title'] as String,
+        content: data['content'] as String,
+        publishDate: DateTime.parse(data['createdAt'] as String),
+        imageUrl: data['imageUrl'] as String?,
+      );
+      
+      developer.log('Successfully created new announcement with ID: ${announcement.id}', name: 'AnnouncementRepository');
+      return announcement;
+    } catch (e) {
+      developer.log('Error creating announcement: ${e.toString()}', name: 'AnnouncementRepository', error: e);
+      rethrow; // Rethrow to let the caller handle the error
+    }
+  }
+  
+  /// Creates a new announcement with image support
+  Future<Announcement> createAnnouncementWithImage({
+    required String title,
+    required String content,
+    Uint8List? imageBytes,
+    String? imageName,
+  }) async {
+    try {
+      developer.log('Creating new announcement with image support', name: 'AnnouncementRepository');
+      
+      // Get the authentication token from secure storage
+      final token = await _secureStorage.read(key: 'auth_token');
+      
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+      
+      developer.log('Retrieved auth token for API call', name: 'AnnouncementRepository');
+      developer.log('Creating announcement with title: $title', name: 'AnnouncementRepository');
+      
+      // Prepare the request body as form-data with dynamic fields
+      final Map<String, dynamic> formFields = {
+        'Title': title,
+        'Content': content,
+      };
+      
+      // Add image if provided
+      if (imageBytes != null && imageName != null) {
+        formFields['Image'] = MultipartFile.fromBytes(
+          imageBytes,
+          filename: imageName,
+        );
+        developer.log('Adding image to form data: $imageName', name: 'AnnouncementRepository');
+      }
+      
+      final formData = FormData.fromMap(formFields);
       
       // Make the API call with the token as Bearer token and form-data
       final response = await _dio.post(
@@ -139,6 +217,79 @@ class AnnouncementRepository {
         'Title': title,
         'Content': content,
       });
+      
+      // Make the API call with the token as Bearer token and form-data
+      final response = await _dio.put(
+        'https://api-cantera-connect.canteradigital.io/api/Announcement/$id',
+        data: formData,
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+          },
+          responseType: ResponseType.json,
+        ),
+      );
+      
+      developer.log('Update announcement API response status: ${response.statusCode}', name: 'AnnouncementRepository');
+      developer.log('Update announcement API response data: ${response.data}', name: 'AnnouncementRepository');
+      
+      // Parse the response data
+      final data = response.data;
+      
+      // Create and return the updated announcement object
+      final announcement = Announcement(
+        id: data['id'].toString(),
+        title: data['title'] as String,
+        content: data['content'] as String,
+        publishDate: DateTime.parse(data['updatedAt'] ?? data['createdAt'] as String),
+        imageUrl: data['imageUrl'] as String?,
+      );
+      
+      developer.log('Successfully updated announcement with ID: ${announcement.id}', name: 'AnnouncementRepository');
+      return announcement;
+    } catch (e) {
+      developer.log('Error updating announcement with ID $id: ${e.toString()}', name: 'AnnouncementRepository', error: e);
+      rethrow; // Rethrow to let the caller handle the error
+    }
+  }
+  
+  /// Updates an existing announcement with image support
+  Future<Announcement> updateAnnouncementWithImage({
+    required String id,
+    required String title,
+    required String content,
+    Uint8List? imageBytes,
+    String? imageName,
+  }) async {
+    try {
+      developer.log('Updating announcement with ID: $id with image support', name: 'AnnouncementRepository');
+      
+      // Get the authentication token from secure storage
+      final token = await _secureStorage.read(key: 'auth_token');
+      
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+      
+      developer.log('Retrieved auth token for API call', name: 'AnnouncementRepository');
+      developer.log('Updating announcement with ID: $id, title: $title', name: 'AnnouncementRepository');
+      
+      // Prepare the request body as form-data with dynamic fields
+      final Map<String, dynamic> formFields = {
+        'Title': title,
+        'Content': content,
+      };
+      
+      // Add image if provided
+      if (imageBytes != null && imageName != null) {
+        formFields['Image'] = MultipartFile.fromBytes(
+          imageBytes,
+          filename: imageName,
+        );
+        developer.log('Adding image to form data: $imageName', name: 'AnnouncementRepository');
+      }
+      
+      final formData = FormData.fromMap(formFields);
       
       // Make the API call with the token as Bearer token and form-data
       final response = await _dio.put(

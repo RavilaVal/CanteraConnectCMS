@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
+import 'dart:typed_data';
 import 'dart:developer' as developer;
 
 import '../../../data/repositories/announcement_repository.dart';
@@ -343,45 +345,81 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  if (announcement.imageUrl != null)
-                    Container(
-                      height: 160,
-                      width: double.infinity,
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.network(
-                          announcement.imageUrl!,
-                          fit: BoxFit.contain,
-                          loadingBuilder: (context, child, loadingProgress) {
-                            if (loadingProgress == null) return child;
-                            return Center(
-                              child: CircularProgressIndicator(
-                                value: loadingProgress.expectedTotalBytes != null
-                                    ? loadingProgress.cumulativeBytesLoaded / 
-                                      loadingProgress.expectedTotalBytes!
-                                    : null,
+                  if (announcement.imageUrl != null && announcement.imageUrl!.isNotEmpty)
+                  Container(
+                    height: 160,
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      color: Colors.grey[100],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        announcement.imageUrl!,
+                        fit: BoxFit.cover,
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) {
+                            developer.log('Image loaded successfully: ${announcement.imageUrl}', name: 'AnnouncementsScreen');
+                            return child;
+                          }
+                          developer.log('Loading image: ${announcement.imageUrl}, progress: ${loadingProgress.cumulativeBytesLoaded}/${loadingProgress.expectedTotalBytes}', name: 'AnnouncementsScreen');
+                          return Container(
+                            color: Colors.grey[100],
+                            child: Center(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  CircularProgressIndicator(
+                                    value: loadingProgress.expectedTotalBytes != null
+                                        ? loadingProgress.cumulativeBytesLoaded / 
+                                          loadingProgress.expectedTotalBytes!
+                                        : null,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  const Text(
+                                    'Cargando imagen...',
+                                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                                  ),
+                                ],
                               ),
-                            );
-                          },
-                          errorBuilder: (context, error, stackTrace) {
-                            return Container(
-                              color: Colors.grey[200],
-                              child: const Center(
-                                child: Icon(
-                                  Icons.broken_image,
-                                  size: 40,
-                                  color: Colors.grey,
-                                ),
+                            ),
+                          );
+                        },
+                        errorBuilder: (context, error, stackTrace) {
+                          developer.log('Error loading image: ${announcement.imageUrl}, error: $error', name: 'AnnouncementsScreen', error: error);
+                          return Container(
+                            color: Colors.grey[200],
+                            child: Center(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.broken_image,
+                                    size: 40,
+                                    color: Colors.grey,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  const Text(
+                                    'Error al cargar imagen',
+                                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                                  ),
+                                  Text(
+                                    announcement.imageUrl!,
+                                    style: const TextStyle(fontSize: 10, color: Colors.grey),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
                               ),
-                            );
-                          },
-                        ),
+                            ),
+                          );
+                        },
                       ),
                     ),
+                  ),
                   Text(
                     announcement.content,
                     style: theme.textTheme.bodyMedium,
@@ -585,6 +623,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     final formKey = GlobalKey<FormState>();
     
     bool isSubmitting = false;
+    Uint8List? selectedImageBytes;
+    String? selectedImageName;
     
     await showDialog(
       context: context,
@@ -635,27 +675,59 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                       children: [
                         Expanded(
                           child: OutlinedButton.icon(
-                            onPressed: isSubmitting ? null : () {
-                              // Aquí iría la lógica para seleccionar una imagen
-                              // En una implementación real, esto abriría un selector de archivos
+                            onPressed: isSubmitting ? null : () async {
+                            try {
+                              // Usar FilePicker para seleccionar imagen (compatible con web)
+                              FilePickerResult? result = await FilePicker.platform.pickFiles(
+                                type: FileType.image,
+                                allowMultiple: false,
+                                withData: true, // Importante para web
+                              );
+                              
+                              if (result != null && result.files.isNotEmpty) {
+                                final file = result.files.first;
+                                
+                                // Verificar que el archivo tenga datos (importante para web)
+                                if (file.bytes != null) {
+                                  setDialogState(() {
+                                    selectedImageBytes = file.bytes;
+                                    selectedImageName = file.name;
+                                  });
+                                } else {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: const Text('Error: No se pudieron cargar los datos de la imagen'),
+                                      backgroundColor: theme.colorScheme.error,
+                                    ),
+                                  );
+                                }
+                              }
+                            } catch (e) {
+                              developer.log('Error selecting image: ${e.toString()}', name: 'AnnouncementsScreen', error: e);
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Funcionalidad de carga de imágenes en desarrollo'),
+                                SnackBar(
+                                  content: Text('Error al seleccionar imagen: ${e.toString()}'),
+                                  backgroundColor: theme.colorScheme.error,
                                 ),
                               );
-                            },
-                            icon: const Icon(Icons.image),
-                            label: const Text('Adjuntar Imagen'),
+                            }
+                          },
+                          icon: const Icon(Icons.image),
+                          label: const Text('Adjuntar Imagen'),
                           ),
                         ),
-                        if (_editingAnnouncement?.imageUrl != null) ...[
+                        if (_editingAnnouncement?.imageUrl != null || selectedImageBytes != null) ...[
                           const SizedBox(width: 8),
                           IconButton(
                             icon: const Icon(Icons.delete),
                             tooltip: 'Eliminar imagen',
                             onPressed: isSubmitting ? null : () {
                               setDialogState(() {
-                                if (_editingAnnouncement != null) {
+                                // Clear selected file first, then existing URL
+                                if (selectedImageBytes != null) {
+                                  selectedImageBytes = null;
+                                  selectedImageName = null;
+                                } else if (_editingAnnouncement != null) {
                                   _editingAnnouncement = _editingAnnouncement!.copyWith(imageUrl: null);
                                 }
                               });
@@ -664,16 +736,52 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                         ],
                       ],
                     ),
-                    if (_editingAnnouncement?.imageUrl != null) ...[
+                    // Show image preview (either selected file or existing network image)
+                    if (selectedImageBytes != null || _editingAnnouncement?.imageUrl != null) ...[
                       const SizedBox(height: 16),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: Image.network(
-                          _editingAnnouncement!.imageUrl!,
-                          height: 120,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                        ),
+                        child: selectedImageBytes != null
+                            ? Image.memory(
+                                selectedImageBytes!,
+                                height: 120,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                              )
+                            : Image.network(
+                                _editingAnnouncement!.imageUrl!,
+                                height: 120,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) {
+                                  return Container(
+                                    height: 120,
+                                    width: double.infinity,
+                                    decoration: BoxDecoration(
+                                      color: theme.colorScheme.errorContainer,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.broken_image,
+                                          color: theme.colorScheme.onErrorContainer,
+                                          size: 32,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          'Error al cargar imagen',
+                                          style: TextStyle(
+                                            color: theme.colorScheme.onErrorContainer,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
                       ),
                     ],
                   ],
@@ -702,12 +810,14 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                   
                   try {
                     if (isCreating) {
-                      // Create new announcement using the repository
+                      // Create new announcement using the repository with image support
                       developer.log('Creating new announcement with title: $title', name: 'AnnouncementsScreen');
                       
-                      final newAnnouncement = await _announcementRepository.createAnnouncement(
+                      final newAnnouncement = await _announcementRepository.createAnnouncementWithImage(
                         title: title,
                         content: content,
+                        imageBytes: selectedImageBytes,
+                        imageName: selectedImageName,
                       );
                       
                       developer.log('Successfully created announcement with ID: ${newAnnouncement.id}', name: 'AnnouncementsScreen');
@@ -729,14 +839,16 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                         ),
                       );
                     } else {
-                      // Update existing announcement using the repository
+                      // Update existing announcement using the repository with image support
                       if (_editingAnnouncement != null) {
                         developer.log('Updating announcement with ID: ${_editingAnnouncement!.id}', name: 'AnnouncementsScreen');
                         
-                        final updatedAnnouncement = await _announcementRepository.updateAnnouncement(
+                        final updatedAnnouncement = await _announcementRepository.updateAnnouncementWithImage(
                           id: _editingAnnouncement!.id,
                           title: title,
                           content: content,
+                          imageBytes: selectedImageBytes,
+                          imageName: selectedImageName,
                         );
                         
                         developer.log('Successfully updated announcement with ID: ${updatedAnnouncement.id}', name: 'AnnouncementsScreen');
