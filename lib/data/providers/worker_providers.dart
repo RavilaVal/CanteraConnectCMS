@@ -2,17 +2,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../repositories/worker_repository.dart';
 import '../../domain/entities/worker.dart';
 import '../../domain/entities/department.dart';
+import '../../domain/entities/paginated_response.dart';
 
 // Provider for the WorkerRepository instance
 final workerRepositoryProvider = Provider<WorkerRepository>((ref) {
   return WorkerRepository();
 });
 
-// Provider for the worker list with pagination state
-final workersProvider = FutureProvider.family<List<Worker>, ({int page, int pageSize})>(
+// Provider for the paginated worker response
+final workersPaginatedProvider = FutureProvider.family<PaginatedResponse<Worker>, ({int page, int pageSize})>(
   (ref, params) async {
     final repository = ref.watch(workerRepositoryProvider);
     return repository.getWorkers(page: params.page, pageSize: params.pageSize);
+  },
+);
+
+// Provider for the worker list (backward compatibility - extracts data from paginated response)
+final workersProvider = FutureProvider.family<List<Worker>, ({int page, int pageSize})>(
+  (ref, params) async {
+    final paginatedResponse = await ref.watch(workersPaginatedProvider(params).future);
+    return paginatedResponse.data;
   },
 );
 

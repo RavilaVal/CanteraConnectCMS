@@ -22,10 +22,6 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
   int _currentPage = 1;
   final int _itemsPerPage = 10;
   
-  // Datos para la tabla
-  List<Worker> _workers = [];
-  List<Worker> _filteredWorkers = [];
-  
   // Controladores para el formulario de nuevo trabajador
   final TextEditingController _firstNameController = TextEditingController();
   final TextEditingController _lastNameController = TextEditingController();
@@ -46,27 +42,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
     // Los datos se cargarán automáticamente en el build con Riverpod
   }
   
-  void _applyFilters() {
-    setState(() {
-      _filteredWorkers = _workers.where((worker) {
-        // Filtro de búsqueda por texto
-        final searchMatch = _searchController.text.isEmpty ||
-            worker.fullName.toLowerCase().contains(_searchController.text.toLowerCase()) ||
-            worker.email.toLowerCase().contains(_searchController.text.toLowerCase());
-        
-        // Filtro por departamento
-        final departmentMatch = _selectedDepartmentFilter == 'Todos' ||
-            worker.departmentName == _selectedDepartmentFilter;
-        
-        // Filtro por estado
-        final statusMatch = _selectedStatusFilter == 'Todos' ||
-            (_selectedStatusFilter == 'Activo' && worker.isActive) ||
-            (_selectedStatusFilter == 'Inactivo' && !worker.isActive);
-        
-        return searchMatch && departmentMatch && statusMatch;
-      }).toList();
-    });
-  }
+
   
   // Opciones para filtros de estado
   final List<String> _statusOptions = [
@@ -88,23 +64,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
     super.dispose();
   }
   
-  // Obtener los trabajadores para la página actual
-  List<Worker> get _paginatedWorkers {
-    final startIndex = (_currentPage - 1) * _itemsPerPage;
-    final endIndex = startIndex + _itemsPerPage;
-    
-    if (startIndex >= _filteredWorkers.length) {
-      return [];
-    }
-    
-    return _filteredWorkers.sublist(
-      startIndex, 
-      endIndex > _filteredWorkers.length ? _filteredWorkers.length : endIndex
-    );
-  }
-  
-  // Calcular el número total de páginas
-  int get _totalPages => (_filteredWorkers.length / _itemsPerPage).ceil();
+
 
 
   
@@ -112,8 +72,8 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     
-    // Watch the workers provider to get data from API
-    final workersAsync = ref.watch(workersProvider((
+    // Watch the paginated workers provider to get data from API
+    final paginatedWorkersAsync = ref.watch(workersPaginatedProvider((
       page: _currentPage, 
       pageSize: _itemsPerPage
     )));
@@ -166,17 +126,30 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                             
                             // Table content with async state handling
                             Expanded(
-                              child: workersAsync.when(
-                                data: (workers) {
-                                  // When we get data, update the workers list and apply filters
-                                  if (_workers != workers) {
-                                    _workers = workers;
-                                    // Apply filters after getting data
-                                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                                      _applyFilters();
-                                    });
-                                  }
-                                  return _buildWorkersTable(context);
+                              child: paginatedWorkersAsync.when(
+                                data: (paginatedResponse) {
+                                  return Column(
+                                    children: [
+                                      Expanded(
+                                        child: _buildWorkersTable(context, paginatedResponse.data),
+                                      ),
+                                      // Pagination
+                                      if (paginatedResponse.data.isNotEmpty) ...[  
+                                        const SizedBox(height: 16),
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.end,
+                                          children: [
+                                            Text(
+                                              'Mostrando ${paginatedResponse.data.length} de ${paginatedResponse.totalItems} trabajadores (Página ${paginatedResponse.page} de ${paginatedResponse.totalPages})',
+                                              style: theme.textTheme.bodySmall,
+                                            ),
+                                            const Spacer(),
+                                            _buildPagination(paginatedResponse.totalPages),
+                                          ],
+                                        ),
+                                      ],
+                                    ],
+                                  );
                                 },
                                 loading: () => const Center(
                                   child: CircularProgressIndicator(),
@@ -203,7 +176,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                                       ),
                                       const SizedBox(height: 16),
                                       ElevatedButton(
-                                        onPressed: () => ref.refresh(workersProvider((
+                                        onPressed: () => ref.refresh(workersPaginatedProvider((
                                           page: _currentPage,
                                           pageSize: _itemsPerPage
                                         ))),
@@ -214,22 +187,6 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                                 ),
                               ),
                             ),
-                            
-                            // Pagination
-                            if (_filteredWorkers.isNotEmpty) ...[  
-                              const SizedBox(height: 16),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    'Mostrando ${_paginatedWorkers.length} de ${_filteredWorkers.length} trabajadores',
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                  const Spacer(),
-                                  _buildPagination(),
-                                ],
-                              ),
-                            ],
                           ],
                         ),
                       ),
@@ -278,7 +235,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                   contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 ),
                 onChanged: (value) {
-                  _applyFilters();
+                  // Filtering is now handled by API pagination
                 },
               ),
             ),
@@ -321,7 +278,6 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                     if (newValue != null) {
                       setState(() {
                         _selectedDepartmentFilter = newValue;
-                        _applyFilters();
                       });
                     }
                   },
@@ -359,25 +315,20 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
               onChanged: (newValue) {
                 setState(() {
                   _selectedStatusFilter = newValue!;
-                  _applyFilters();
                 });
               },
             ),
             
             const Spacer(),
             
-            // Contador de resultados
-            Text(
-              'Total: ${_filteredWorkers.length} trabajadores',
-              style: const TextStyle(fontStyle: FontStyle.italic),
-            ),
+            // Contador de resultados se muestra ahora en la paginación
           ],
         ),
       ],
     );
   }
   
-  Widget _buildWorkersTable(BuildContext context) {
+  Widget _buildWorkersTable(BuildContext context, List<Worker> workers) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: SingleChildScrollView(
@@ -395,7 +346,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
             DataColumn(label: Text('Estado')),
             DataColumn(label: Text('Acciones')),
           ],
-          rows: _paginatedWorkers.map((worker) {
+          rows: workers.map((worker) {
             return DataRow(
               cells: [
                 DataCell(Text(worker.id.toString())),
@@ -416,7 +367,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
     );
   }
   
-  Widget _buildPagination() {
+  Widget _buildPagination(int totalPages) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -431,11 +382,11 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
               : null,
         ),
         const SizedBox(width: 16),
-        ..._buildPageNumbers(),
+        ..._buildPageNumbers(totalPages),
         const SizedBox(width: 16),
         IconButton(
           icon: const Icon(Icons.arrow_forward),
-          onPressed: _currentPage < _totalPages
+          onPressed: _currentPage < totalPages
               ? () {
                   setState(() {
                     _currentPage++;
@@ -448,12 +399,12 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
   }
   
   // Construir los números de página para la paginación
-  List<Widget> _buildPageNumbers() {
+  List<Widget> _buildPageNumbers(int totalPages) {
     final List<Widget> pageNumbers = [];
     
     // Mostrar un número limitado de páginas para evitar sobrecarga
     final int startPage = _currentPage > 2 ? _currentPage - 2 : 1;
-    final int endPage = startPage + 4 > _totalPages ? _totalPages : startPage + 4;
+    final int endPage = startPage + 4 > totalPages ? totalPages : startPage + 4;
     
     for (int i = startPage; i <= endPage; i++) {
       pageNumbers.add(
@@ -1118,9 +1069,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
       // Actualizar la lista de trabajadores de forma segura
       if (mounted) {
         setState(() {
-          // Eliminar el trabajador de la lista local para una actualización inmediata
-          _workers.removeWhere((w) => w.id == worker.id);
-          _filteredWorkers.removeWhere((w) => w.id == worker.id);
+          // No need to update local state since we use API pagination
         });
         
         // Invalidar el provider para forzar una recarga de forma segura

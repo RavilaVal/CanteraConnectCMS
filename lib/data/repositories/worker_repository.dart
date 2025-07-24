@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:developer' as developer;
 import '../../domain/entities/worker.dart';
 import '../../domain/entities/department.dart';
+import '../../domain/entities/paginated_response.dart';
 
 class WorkerRepository {
   final Dio _dio;
@@ -17,8 +18,8 @@ class WorkerRepository {
   
   /// Fetches workers from the API with pagination
   /// 
-  /// Makes a GET request to the API and returns a list of Worker entities
-  Future<List<Worker>> getWorkers({int page = 1, int pageSize = 1000}) async {
+  /// Makes a GET request to the API and returns a paginated response with Worker entities
+  Future<PaginatedResponse<Worker>> getWorkers({int page = 1, int pageSize = 1000}) async {
     try {
       developer.log('Fetching workers from API', name: 'WorkerRepository');
       
@@ -62,8 +63,16 @@ class WorkerRepository {
         isActive: item['status'] == "inactive" ? false : true,
       )).toList();
       
-      developer.log('Successfully loaded ${workers.length} workers', name: 'WorkerRepository');
-      return workers;
+      // Create paginated response with pagination metadata
+      final paginatedResponse = PaginatedResponse<Worker>(
+        data: workers,
+        totalPages: data['totalPages'] as int,
+        totalItems: data['totalItems'] as int,
+        page: data['page'] as int,
+      );
+      
+      developer.log('Successfully loaded ${workers.length} workers (page ${paginatedResponse.page} of ${paginatedResponse.totalPages})', name: 'WorkerRepository');
+      return paginatedResponse;
     } catch (e) {
       developer.log('Error fetching workers: ${e.toString()}', name: 'WorkerRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
