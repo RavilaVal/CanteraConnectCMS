@@ -10,15 +10,15 @@ final workerRepositoryProvider = Provider<WorkerRepository>((ref) {
 });
 
 // Provider for the paginated worker response
-final workersPaginatedProvider = FutureProvider.family<PaginatedResponse<Worker>, ({int page, int pageSize})>(
+final workersPaginatedProvider = FutureProvider.family<PaginatedResponse<Worker>, ({int page, int pageSize, String? query})>(
   (ref, params) async {
     final repository = ref.watch(workerRepositoryProvider);
-    return repository.getWorkers(page: params.page, pageSize: params.pageSize);
+    return repository.getWorkers(page: params.page, pageSize: params.pageSize, query: params.query);
   },
 );
 
 // Provider for the worker list (backward compatibility - extracts data from paginated response)
-final workersProvider = FutureProvider.family<List<Worker>, ({int page, int pageSize})>(
+final workersProvider = FutureProvider.family<List<Worker>, ({int page, int pageSize, String? query})>(
   (ref, params) async {
     final paginatedResponse = await ref.watch(workersPaginatedProvider(params).future);
     return paginatedResponse.data;

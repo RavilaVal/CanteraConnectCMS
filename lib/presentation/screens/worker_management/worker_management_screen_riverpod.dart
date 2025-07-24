@@ -17,6 +17,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
   final TextEditingController _searchController = TextEditingController();
   String _selectedDepartmentFilter = 'Todos';
   String _selectedStatusFilter = 'Todos';
+  String? _currentQuery; // Para almacenar la consulta actual de búsqueda
   
   // Datos de paginación
   int _currentPage = 1;
@@ -64,6 +65,26 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
     super.dispose();
   }
   
+  // Método para realizar búsqueda
+  void _performSearch() {
+    final query = _searchController.text.trim();
+    if (query.isNotEmpty) {
+      setState(() {
+        _currentQuery = query;
+        _currentPage = 1; // Resetear a la primera página al buscar
+      });
+    }
+  }
+  
+  // Método para limpiar búsqueda
+  void _clearSearch() {
+    setState(() {
+      _searchController.clear();
+      _currentQuery = null;
+      _currentPage = 1; // Resetear a la primera página al limpiar
+    });
+  }
+  
 
 
 
@@ -75,7 +96,8 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
     // Watch the paginated workers provider to get data from API
     final paginatedWorkersAsync = ref.watch(workersPaginatedProvider((
       page: _currentPage, 
-      pageSize: _itemsPerPage
+      pageSize: _itemsPerPage,
+      query: _currentQuery
     )));
     
     return Scaffold(
@@ -178,7 +200,8 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                                       ElevatedButton(
                                         onPressed: () => ref.refresh(workersPaginatedProvider((
                                           page: _currentPage,
-                                          pageSize: _itemsPerPage
+                                          pageSize: _itemsPerPage,
+                                          query: _currentQuery
                                         ))),
                                         child: const Text('Reintentar'),
                                       ),
@@ -227,16 +250,41 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
               child: TextField(
                 controller: _searchController,
                 decoration: InputDecoration(
-                  hintText: 'Buscar por nombre, email...',
+                  hintText: 'Buscar por nombre, apellidos o email',
                   prefixIcon: const Icon(Icons.search),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
                   contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 ),
-                onChanged: (value) {
-                  // Filtering is now handled by API pagination
+                onSubmitted: (value) {
+                  // Ejecutar búsqueda al presionar Enter
+                  _performSearch();
                 },
+              ),
+            ),
+            
+            const SizedBox(width: 8),
+            
+            // Botón Buscar
+            ElevatedButton.icon(
+              onPressed: _performSearch,
+              icon: const Icon(Icons.search, size: 18),
+              label: const Text('Buscar'),
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              ),
+            ),
+            
+            const SizedBox(width: 8),
+            
+            // Botón Limpiar
+            OutlinedButton.icon(
+              onPressed: _clearSearch,
+              icon: const Icon(Icons.clear, size: 18),
+              label: const Text('Limpiar'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               ),
             ),
           ],
