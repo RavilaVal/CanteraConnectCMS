@@ -17,7 +17,8 @@ final adminsProvider = FutureProvider.family<PaginatedResponse<Admin>, Map<Strin
   final repository = ref.watch(adminRepositoryProvider);
   final page = params['page'] as int? ?? 1;
   final pageSize = params['pageSize'] as int? ?? 10;
-  return repository.getAdmins(page: page, pageSize: pageSize);
+  final query = params['query'] as String?;
+  return repository.getAdmins(page: page, pageSize: pageSize, query: query);
 });
 
 class AdminManagementScreen extends ConsumerStatefulWidget {
@@ -56,7 +57,7 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
   }
   
   // Método para obtener administradores del repositorio
-  Future<void> _fetchAdmins() async {
+  Future<void> _fetchAdmins({String? query}) async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -64,10 +65,17 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
     
     try {
       // Usar el provider para obtener los administradores
-      final paginatedData = await ref.read(adminsProvider({
+      final Map<String, dynamic> params = {
         'page': _currentPage,
-        'pageSize': _itemsPerPage
-      }).future);
+        'pageSize': _itemsPerPage,
+      };
+      
+      // Agregar query si se proporciona
+      if (query != null && query.isNotEmpty) {
+        params['query'] = query;
+      }
+      
+      final paginatedData = await ref.read(adminsProvider(params).future);
       
       setState(() {
         _administrators = paginatedData.data;
@@ -84,6 +92,20 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
         _isLoading = false;
       });
     }
+  }
+  
+  // Método para realizar búsqueda
+  void _performSearch() {
+    final query = _searchController.text.trim();
+    _currentPage = 1; // Reset to first page when searching
+    _fetchAdmins(query: query.isNotEmpty ? query : null);
+  }
+  
+  // Método para limpiar búsqueda
+  void _clearSearch() {
+    _searchController.clear();
+    _currentPage = 1; // Reset to first page when clearing
+    _fetchAdmins(); // Fetch without query
   }
   
   void _applyFilters() {
@@ -282,7 +304,33 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
                     fillColor: theme.colorScheme.surfaceVariant.withOpacity(0.5),
                     contentPadding: const EdgeInsets.symmetric(vertical: 0),
                   ),
-                  onChanged: (value) => _applyFilters(),
+                  onSubmitted: (value) => _performSearch(), // Allow search on Enter
+                ),
+              ),
+              const SizedBox(width: 8),
+              
+              // Botón Buscar
+              ElevatedButton.icon(
+                onPressed: _performSearch,
+                icon: const Icon(Icons.search, size: 18),
+                label: const Text('Buscar'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: theme.colorScheme.secondary,
+                  foregroundColor: theme.colorScheme.onSecondary,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                ),
+              ),
+              const SizedBox(width: 8),
+              
+              // Botón Limpiar
+              OutlinedButton.icon(
+                onPressed: _clearSearch,
+                icon: const Icon(Icons.clear, size: 18),
+                label: const Text('Limpiar'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: theme.colorScheme.primary,
+                  side: BorderSide(color: theme.colorScheme.primary),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 ),
               ),
             ],
@@ -290,7 +338,7 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
           const SizedBox(height: 16),
           
           // Filtros
-          Row(
+          /* Row(
             children: [
               // Filtro por estado
               SizedBox(
@@ -319,7 +367,7 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
                 ),
               ),
             ],
-          ),
+          ), */
         ],
       ),
     );
