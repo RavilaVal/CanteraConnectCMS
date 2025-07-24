@@ -411,7 +411,7 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
                   'Evolución del Promedio de Ánimo',
                   style: theme.textTheme.titleLarge,
                 ),
-                Row(
+                /* Row(
                   children: [
                     IconButton(
                       icon: const Icon(Icons.download),
@@ -428,7 +428,7 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
                       },
                     ),
                   ],
-                ),
+                ), */
               ],
             ),
             const SizedBox(height: 16),
@@ -715,7 +715,7 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
                   'Distribución de Estados de Ánimo',
                   style: theme.textTheme.titleLarge,
                 ),
-                Row(
+                /* Row(
                   children: [
                     IconButton(
                       icon: const Icon(Icons.download),
@@ -732,7 +732,7 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
                       },
                     ),
                   ],
-                ),
+                ), */
               ],
             ),
             const SizedBox(height: 16),
@@ -1020,7 +1020,7 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            /* Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
@@ -1035,7 +1035,7 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
                   label: const Text('Exportar como CSV'),
                 ),
               ],
-            ),
+            ), */
             const SizedBox(height: 16),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
