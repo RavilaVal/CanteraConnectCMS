@@ -16,6 +16,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
   // Estado para la búsqueda y filtros
   final TextEditingController _searchController = TextEditingController();
   String _selectedDepartmentFilter = 'Todos';
+  int? _selectedDepartmentFilterId; // Para almacenar el ID del departamento seleccionado para filtrar
   String _selectedStatusFilter = 'Todos';
   String? _currentQuery; // Para almacenar la consulta actual de búsqueda
   
@@ -97,7 +98,8 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
     final paginatedWorkersAsync = ref.watch(workersPaginatedProvider((
       page: _currentPage, 
       pageSize: _itemsPerPage,
-      query: _currentQuery
+      query: _currentQuery,
+      departmentId: _selectedDepartmentFilterId
     )));
     
     return Scaffold(
@@ -201,7 +203,8 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                                         onPressed: () => ref.refresh(workersPaginatedProvider((
                                           page: _currentPage,
                                           pageSize: _itemsPerPage,
-                                          query: _currentQuery
+                                          query: _currentQuery,
+                                          departmentId: _selectedDepartmentFilterId
                                         ))),
                                         child: const Text('Reintentar'),
                                       ),
@@ -326,6 +329,18 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                     if (newValue != null) {
                       setState(() {
                         _selectedDepartmentFilter = newValue;
+                        _currentPage = 1; // Resetear a la primera página al cambiar filtro
+                        
+                        // Si se selecciona 'Todos', limpiar el ID del departamento
+                        if (newValue == 'Todos') {
+                          _selectedDepartmentFilterId = null;
+                        } else {
+                          // Buscar el ID del departamento seleccionado
+                          final selectedDept = departments.firstWhere(
+                            (dept) => dept.name == newValue,
+                          );
+                          _selectedDepartmentFilterId = selectedDept.id;
+                        }
                       });
                     }
                   },

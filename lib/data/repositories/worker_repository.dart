@@ -19,7 +19,7 @@ class WorkerRepository {
   /// Fetches workers from the API with pagination
   /// 
   /// Makes a GET request to the API and returns a paginated response with Worker entities
-  Future<PaginatedResponse<Worker>> getWorkers({int page = 1, int pageSize = 1000, String? query}) async {
+  Future<PaginatedResponse<Worker>> getWorkers({int page = 1, int pageSize = 1000, String? query, int? departmentId}) async {
     try {
       developer.log('Fetching workers from API', name: 'WorkerRepository');
       
@@ -36,6 +36,9 @@ class WorkerRepository {
       String url = 'https://api-cantera-connect.canteradigital.io/api/User/cms/filtered/paginated?page=$page&pageSize=$pageSize&role=employee';
       if (query != null && query.isNotEmpty) {
         url += '&query=$query';
+      }
+      if (departmentId != null) {
+        url += '&departmentId=$departmentId';
       }
       
       // Make the API call with the token as Bearer token
