@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:developer' as developer;
 import '../../domain/entities/admin.dart';
+import '../../domain/entities/paginated_response.dart';
 
 class AdminRepository {
   final Dio _dio;
@@ -16,8 +17,8 @@ class AdminRepository {
   
   /// Fetches workers from the API with pagination
   /// 
-  /// Makes a GET request to the API and returns a list of Admin entities
-  Future<List<Admin>> getAdmins({int page = 1, int pageSize = 1000}) async {
+  /// Makes a GET request to the API and returns a paginated response with Admin entities
+  Future<PaginatedResponse<Admin>> getAdmins({int page = 1, int pageSize = 1000, String? query}) async {
     try {
       developer.log('Fetching admins from API', name: 'AdminRepository');
       
@@ -31,8 +32,15 @@ class AdminRepository {
       developer.log('Retrieved auth token for API call', name: 'AdminRepository');
       
       // Make the API call with the token as Bearer token
+      String url = 'https://api-cantera-connect.canteradigital.io/api/User/cms/filtered/paginated?page=$page&pageSize=$pageSize&role=administrator';
+    
+      // Add query parameter if provided
+      if (query != null && query.isNotEmpty) {
+        url += '&query=$query';
+      }
+      
       final response = await _dio.get(
-        'https://api-cantera-connect.canteradigital.io/api/User/cms/filtered/paginated?page=$page&pageSize=$pageSize&role=administrator',
+        url,
         options: Options(
           headers: {
             'Authorization': 'Bearer $token',
@@ -60,8 +68,16 @@ class AdminRepository {
         isActive: item['status'] == "inactive" ? false : true,
       )).toList();
       
-      developer.log('Successfully loaded ${admins.length} admins', name: 'AdminRepository');
-      return admins;
+      // Create paginated response with pagination metadata
+      final paginatedResponse = PaginatedResponse<Admin>(
+        data: admins,
+        totalPages: data['totalPages'] as int,
+        totalItems: data['totalItems'] as int,
+        page: data['page'] as int,
+      );
+      
+      developer.log('Successfully loaded ${admins.length} admins (page ${paginatedResponse.page} of ${paginatedResponse.totalPages})', name: 'AdminRepository');
+      return paginatedResponse;
     } catch (e) {
       developer.log('Error fetching admins: ${e.toString()}', name: 'AdminRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error

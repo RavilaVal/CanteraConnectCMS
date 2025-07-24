@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/entities/admin.dart';
+import '../../../domain/entities/paginated_response.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../../widgets/sidebar_widget.dart';
 
@@ -12,7 +13,7 @@ final adminRepositoryProvider = Provider<AdminRepository>((ref) {
 });
 
 // Provider for admin list with pagination support
-final adminsProvider = FutureProvider.family<List<Admin>, Map<String, dynamic>>((ref, params) async {
+final adminsProvider = FutureProvider.family<PaginatedResponse<Admin>, Map<String, dynamic>>((ref, params) async {
   final repository = ref.watch(adminRepositoryProvider);
   final page = params['page'] as int? ?? 1;
   final pageSize = params['pageSize'] as int? ?? 10;
@@ -34,6 +35,8 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
   // Datos de paginación
   int _currentPage = 1;
   final int _itemsPerPage = 10;
+  int _totalPages = 1;
+  int _totalItems = 0;
   
   // Datos de ejemplo para la tabla
   late List<Admin> _administrators;
@@ -61,13 +64,16 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
     
     try {
       // Usar el provider para obtener los administradores
-      final adminData = await ref.read(adminsProvider({
+      final paginatedData = await ref.read(adminsProvider({
         'page': _currentPage,
         'pageSize': _itemsPerPage
       }).future);
       
       setState(() {
-        _administrators = adminData;
+        _administrators = paginatedData.data;
+        _totalPages = paginatedData.totalPages;
+        _totalItems = paginatedData.totalItems;
+        _currentPage = paginatedData.page;
         _isLoading = false;
         // Aplicar filtros después de cargar los datos
         _applyFilters();
@@ -126,20 +132,19 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
       
       return _filteredAdministrators.sublist(
         startIndex, 
-        endIndex > _filteredAdministrators.length ? _filteredAdministrators.length : endIndex
+        endIndex > _filteredAdministrators.length 
+          ? _filteredAdministrators.length 
+          : endIndex
       );
-    } else {
-      // Si no hay filtros, usamos directamente los datos cargados desde la API
-      return _administrators;
     }
+    
+    // Si no hay filtros, mostrar los datos de la página actual desde la API
+    return _administrators;
   }
-  
-  // Número total de páginas
-  int get _totalPages => (_filteredAdministrators.length / _itemsPerPage).ceil();
   
   // Método para cambiar de página
   void _changePage(int newPage) {
-    if (newPage == _currentPage) return;
+    if (newPage == _currentPage || newPage < 1 || newPage > _totalPages) return;
     
     setState(() {
       _currentPage = newPage;
@@ -214,7 +219,7 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
                     if (_totalPages > 1)
                       Padding(
                         padding: const EdgeInsets.only(top: 16.0),
-                        child: _buildPageNumbers(),
+                        child: _buildPaginationSection(),
                       ),
                   ],
                 ),
@@ -444,12 +449,54 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
     );
   }
   
-  // Construir los números de página para la paginación
+  // Construir la sección completa de paginación
+  Widget _buildPaginationSection() {
+    final theme = Theme.of(context);
+    
+    // Calcular el rango de elementos mostrados
+    final startItem = (_currentPage - 1) * _itemsPerPage + 1;
+    final endItem = (_currentPage * _itemsPerPage > _totalItems) 
+        ? _totalItems 
+        : _currentPage * _itemsPerPage;
+    
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(8),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 5,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // Información de elementos mostrados
+          Text(
+            'Mostrando $startItem-$endItem de $_totalItems administradores',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          
+          // Controles de paginación
+          _buildPageNumbers(),
+        ],
+      ),
+    );
+  }
+
+  // Construir los números de página
   Widget _buildPageNumbers() {
     if (_totalPages <= 1) {
       return const SizedBox.shrink();
     }
     
+    final theme = Theme.of(context);
     final pageNumbers = <Widget>[];
     
     // Botón anterior
@@ -460,8 +507,11 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
           ? () => _changePage(_currentPage - 1)
           : null,
         style: IconButton.styleFrom(
-          foregroundColor: _currentPage > 1 ? Colors.black : Colors.grey,
+          foregroundColor: _currentPage > 1 
+            ? theme.colorScheme.primary 
+            : theme.colorScheme.onSurfaceVariant.withOpacity(0.5),
         ),
+        tooltip: 'Página anterior',
       ),
     );
     
@@ -488,12 +538,25 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
       pageNumbers.add(
         TextButton(
           onPressed: () => _changePage(1),
+          style: TextButton.styleFrom(
+            foregroundColor: theme.colorScheme.primary,
+          ),
           child: const Text('1'),
         ),
       );
       
       if (startPage > 2) {
-        pageNumbers.add(const Text('...'));
+        pageNumbers.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              '...',
+              style: TextStyle(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        );
       }
     }
     
@@ -505,8 +568,15 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
             ? () => _changePage(i)
             : null,
           style: TextButton.styleFrom(
-            backgroundColor: i == _currentPage ? Colors.blue.shade100 : null,
-            foregroundColor: i == _currentPage ? Colors.blue.shade700 : null,
+            backgroundColor: i == _currentPage 
+              ? theme.colorScheme.primary.withOpacity(0.1) 
+              : null,
+            foregroundColor: i == _currentPage 
+              ? theme.colorScheme.primary 
+              : theme.colorScheme.onSurfaceVariant,
+            side: i == _currentPage 
+              ? BorderSide(color: theme.colorScheme.primary) 
+              : null,
           ),
           child: Text('$i'),
         ),
@@ -516,12 +586,25 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
     // Última página si no es visible
     if (endPage < _totalPages) {
       if (endPage < _totalPages - 1) {
-        pageNumbers.add(const Text('...'));
+        pageNumbers.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              '...',
+              style: TextStyle(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        );
       }
       
       pageNumbers.add(
         TextButton(
           onPressed: () => _changePage(_totalPages),
+          style: TextButton.styleFrom(
+            foregroundColor: theme.colorScheme.primary,
+          ),
           child: Text('$_totalPages'),
         ),
       );
@@ -535,13 +618,16 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
           ? () => _changePage(_currentPage + 1)
           : null,
         style: IconButton.styleFrom(
-          foregroundColor: _currentPage < _totalPages ? Colors.black : Colors.grey,
+          foregroundColor: _currentPage < _totalPages 
+            ? theme.colorScheme.primary 
+            : theme.colorScheme.onSurfaceVariant.withOpacity(0.5),
         ),
+        tooltip: 'Página siguiente',
       ),
     );
     
     return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       children: pageNumbers,
     );
   }
