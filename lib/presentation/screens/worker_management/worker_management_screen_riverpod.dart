@@ -366,7 +366,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
             const SizedBox(width: 24),
             
             // Filtro de estado
-            DropdownButton<String>(
+            /* DropdownButton<String>(
               value: _selectedStatusFilter,
               hint: const Text('Estado'),
               items: _statusOptions.map((String value) {
@@ -380,7 +380,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                   _selectedStatusFilter = newValue!;
                 });
               },
-            ),
+            ), */
             
             const Spacer(),
             
