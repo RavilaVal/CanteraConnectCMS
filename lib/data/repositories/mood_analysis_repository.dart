@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'dart:developer' as developer;
 import 'dart:async';
 import '../../domain/entities/daily_mood_stats.dart';
@@ -26,7 +28,9 @@ class MoodAnalysisRepository {
   /// 
   /// [startDate] and [endDate] must be in 'YYYY-MM-DD' format
   /// [moodId] is optional and filters results by mood (0 means 'Todos'/All moods)
+  /// [context] is required for navigation in case of 401 Unauthorized errors
   Future<Map<String, dynamic>> getDailyMoodStats({
+    required BuildContext context,
     required String startDate,
     required String endDate,
     int moodId = 0,
@@ -118,6 +122,23 @@ class MoodAnalysisRepository {
     } catch (e) {
       developer.log('Error fetching daily mood stats: ${e.toString()}', 
         name: 'MoodAnalysisRepository', error: e);
+      
+      // Handle 401 Unauthorized errors by redirecting to login
+      if (e is DioException && e.response?.statusCode == 401) {
+        developer.log('401 Unauthorized error detected, redirecting to login', 
+          name: 'MoodAnalysisRepository');
+        
+        // Clear the stored auth token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Navigate to login screen
+        if (context.mounted) {
+          context.go('/login');
+        }
+        
+        throw Exception('Sesión expirada. Por favor, inicia sesión nuevamente.');
+      }
+      
       rethrow; // Rethrow to let the caller handle the error
     }
   }

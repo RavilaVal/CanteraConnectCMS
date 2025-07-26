@@ -27,6 +27,7 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
     // Cargar datos al iniciar la vista
     Future.microtask(() {
       ref.read(moodAnalysisProvider.notifier).fetchDailyMoodStats(
+        context: context,
         startDate: _selectedDateRange.start,
         endDate: _selectedDateRange.end,
         moodFilter: _selectedMoodFilter,
@@ -104,6 +105,7 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
                               ElevatedButton(
                                 onPressed: () {
                                   ref.read(moodAnalysisProvider.notifier).fetchDailyMoodStats(
+                                    context: context,
                                     startDate: _selectedDateRange.start,
                                     endDate: _selectedDateRange.end,
                                     moodFilter: _selectedMoodFilter,
@@ -233,6 +235,7 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
                           
                           // Cargar datos con el nuevo filtro de estado de ánimo
                           ref.read(moodAnalysisProvider.notifier).fetchDailyMoodStats(
+                            context: context,
                             startDate: _selectedDateRange.start,
                             endDate: _selectedDateRange.end,
                             moodFilter: _selectedMoodFilter,
@@ -363,6 +366,7 @@ class _MoodAnalysisScreenState extends ConsumerState<MoodAnalysisScreen> {
       
       // Cargar datos con el nuevo rango de fechas
       ref.read(moodAnalysisProvider.notifier).fetchDailyMoodStats(
+        context: context,
         startDate: _selectedDateRange.start,
         endDate: _selectedDateRange.end,
         moodFilter: _selectedMoodFilter,

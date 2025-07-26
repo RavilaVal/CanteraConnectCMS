@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/repositories/mood_analysis_repository.dart';
 import '../../domain/entities/daily_mood_stats.dart';
@@ -61,6 +62,7 @@ class MoodAnalysisNotifier extends StateNotifier<MoodAnalysisState> {
 
   /// Fetches daily mood statistics for the given date range and mood filter
   Future<void> fetchDailyMoodStats({
+    required BuildContext context,
     required DateTime startDate,
     required DateTime endDate,
     required String moodFilter,
@@ -97,6 +99,7 @@ class MoodAnalysisNotifier extends StateNotifier<MoodAnalysisState> {
 
       // Call the repository
       final result = await _repository.getDailyMoodStats(
+        context: context,
         startDate: formattedStartDate,
         endDate: formattedEndDate,
         moodId: moodId,
