@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:developer' as developer;
 import 'dart:typed_data';
 import '../../domain/entities/announcement.dart';
+import '../../domain/exceptions/unauthorized_exception.dart';
 
 class AnnouncementRepository {
   final Dio _dio;
@@ -57,6 +58,22 @@ class AnnouncementRepository {
       
       developer.log('Successfully loaded ${announcements.length} announcements', name: 'AnnouncementRepository');
       return announcements;
+    } on DioException catch (dioError) {
+      developer.log('DioException in getAnnouncements: ${dioError.toString()}', name: 'AnnouncementRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'AnnouncementRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error fetching announcements: ${e.toString()}', name: 'AnnouncementRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
@@ -117,6 +134,22 @@ class AnnouncementRepository {
       
       developer.log('Successfully created new announcement with ID: ${announcement.id}', name: 'AnnouncementRepository');
       return announcement;
+    } on DioException catch (dioError) {
+      developer.log('DioException in createAnnouncement: ${dioError.toString()}', name: 'AnnouncementRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'AnnouncementRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error creating announcement: ${e.toString()}', name: 'AnnouncementRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
@@ -189,6 +222,22 @@ class AnnouncementRepository {
       
       developer.log('Successfully created new announcement with ID: ${announcement.id}', name: 'AnnouncementRepository');
       return announcement;
+    } on DioException catch (dioError) {
+      developer.log('DioException in createAnnouncement: ${dioError.toString()}', name: 'AnnouncementRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'AnnouncementRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error creating announcement: ${e.toString()}', name: 'AnnouncementRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
@@ -247,6 +296,22 @@ class AnnouncementRepository {
       
       developer.log('Successfully updated announcement with ID: ${announcement.id}', name: 'AnnouncementRepository');
       return announcement;
+    } on DioException catch (dioError) {
+      developer.log('DioException in updateAnnouncement: ${dioError.toString()}', name: 'AnnouncementRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'AnnouncementRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error updating announcement with ID $id: ${e.toString()}', name: 'AnnouncementRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
@@ -320,6 +385,22 @@ class AnnouncementRepository {
       
       developer.log('Successfully updated announcement with ID: ${announcement.id}', name: 'AnnouncementRepository');
       return announcement;
+    } on DioException catch (dioError) {
+      developer.log('DioException in updateAnnouncement: ${dioError.toString()}', name: 'AnnouncementRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'AnnouncementRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error updating announcement with ID $id: ${e.toString()}', name: 'AnnouncementRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
@@ -366,6 +447,22 @@ class AnnouncementRepository {
       }
       
       return isSuccess;
+    } on DioException catch (dioError) {
+      developer.log('DioException in deleteAnnouncement: ${dioError.toString()}', name: 'AnnouncementRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'AnnouncementRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error deleting announcement with ID $id: ${e.toString()}', name: 'AnnouncementRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error

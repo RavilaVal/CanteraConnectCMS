@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:developer' as developer;
 import '../../domain/entities/admin.dart';
 import '../../domain/entities/paginated_response.dart';
+import '../../domain/exceptions/unauthorized_exception.dart';
 
 class AdminRepository {
   final Dio _dio;
@@ -78,6 +79,22 @@ class AdminRepository {
       
       developer.log('Successfully loaded ${admins.length} admins (page ${paginatedResponse.page} of ${paginatedResponse.totalPages})', name: 'AdminRepository');
       return paginatedResponse;
+    } on DioException catch (dioError) {
+      developer.log('DioException in getAdmins: ${dioError.toString()}', name: 'AdminRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'AdminRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error fetching admins: ${e.toString()}', name: 'AdminRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
@@ -143,6 +160,22 @@ class AdminRepository {
       developer.log('Add admin API response data: ${response.data}', name: 'AdminRepository');
       
       return response.data;
+    } on DioException catch (dioError) {
+      developer.log('DioException in addAdmin: ${dioError.toString()}', name: 'AdminRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'AdminRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error adding admin: ${e.toString()}', name: 'AdminRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
@@ -202,6 +235,22 @@ class AdminRepository {
       developer.log('Update admin API response data: ${response.data}', name: 'AdminRepository');
       
       return response.data;
+    } on DioException catch (dioError) {
+      developer.log('DioException in updateAdmin: ${dioError.toString()}', name: 'AdminRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'AdminRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error updating admin: ${e.toString()}', name: 'AdminRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
@@ -242,6 +291,22 @@ class AdminRepository {
       developer.log('Delete admin API response data: ${response.data}', name: 'AdminRepository');
       
       return response.data;
+    } on DioException catch (dioError) {
+      developer.log('DioException in deleteAdmin: ${dioError.toString()}', name: 'AdminRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'AdminRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error deleting admin: ${e.toString()}', name: 'AdminRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
@@ -299,6 +364,22 @@ class AdminRepository {
       developer.log('Update password API response data: ${response.data}', name: 'AdminRepository');
       
       return response.data;
+    } on DioException catch (dioError) {
+      developer.log('DioException in updateAdminPassword: ${dioError.toString()}', name: 'AdminRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'AdminRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error updating admin password: ${e.toString()}', name: 'AdminRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error

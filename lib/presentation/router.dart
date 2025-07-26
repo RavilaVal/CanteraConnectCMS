@@ -6,9 +6,11 @@ import 'package:happy_goal_cms/presentation/screens/mood_analysis/mood_analysis_
 import 'package:happy_goal_cms/presentation/screens/announcements/announcements_screen.dart';
 import 'package:happy_goal_cms/presentation/screens/admin_management/admin_management_screen.dart';
 import 'package:happy_goal_cms/presentation/screens/worker_management/worker_management_wrapper.dart';
+import '../data/services/navigation_service.dart';
 
 /// Router configuration for the application
 final router = GoRouter(
+  navigatorKey: NavigationService.navigatorKey,
   initialLocation: '/login',
   routes: [
     GoRoute(

@@ -6,6 +6,7 @@ import '../../domain/entities/emotion_stats.dart';
 import '../../domain/entities/daily_mood_stats.dart';
 import '../../domain/entities/mood_percentage.dart';
 import '../../domain/entities/user_stats.dart';
+import '../../domain/exceptions/unauthorized_exception.dart';
 
 /// Repository class for dashboard-related API calls
 class DashboardRepository {
@@ -23,6 +24,7 @@ class DashboardRepository {
   /// Fetches today's top mood statistics from the API
   /// 
   /// Makes a GET request to the API and returns an [EmotionStats] entity
+  /// Throws [UnauthorizedException] if the API responds with 401 Unauthorized
   Future<EmotionStats?> getTodayTopMood() async {
     // Agregamos un pequeño retraso para asegurar que la UI esté lista
     await Future.delayed(const Duration(milliseconds: 50));
@@ -86,6 +88,22 @@ class DashboardRepository {
       
       developer.log('Successfully loaded top mood: ${emotionStats.mood}', name: 'DashboardRepository');
       return emotionStats;
+    } on DioException catch (dioError) {
+      developer.log('DioException in getTodayTopMood: ${dioError.toString()}', name: 'DashboardRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'DashboardRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error fetching today\'s top mood: ${e.toString()}', name: 'DashboardRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
@@ -148,8 +166,24 @@ class DashboardRepository {
         developer.log('Warning: No mood data received for last 30 days', name: 'DashboardRepository');
       }
       
-      developer.log('Successfully loaded top moods for last 30 days: ${dailyMoodStats.length} days', name: 'DashboardRepository');
+      developer.log('Successfully loaded top moods for last 30 days: ${dailyMoodStats.length} entries', name: 'DashboardRepository');
       return dailyMoodStats;
+    } on DioException catch (dioError) {
+      developer.log('DioException in getTopMoodsLast30Days: ${dioError.toString()}', name: 'DashboardRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'DashboardRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error fetching top moods for last 30 days: ${e.toString()}', name: 'DashboardRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
@@ -211,6 +245,22 @@ class DashboardRepository {
       
       developer.log('Successfully loaded today\'s mood percentages: ${moodPercentages.length} moods', name: 'DashboardRepository');
       return moodPercentages;
+    } on DioException catch (dioError) {
+      developer.log('DioException in getTodayMoodPercentage: ${dioError.toString()}', name: 'DashboardRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'DashboardRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error fetching today\'s mood percentages: ${e.toString()}', name: 'DashboardRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
@@ -272,6 +322,22 @@ class DashboardRepository {
       developer.log('Successfully loaded user stats: ${userStats.usersPublishedToday} published today, ${userStats.totalEmployees} total', 
         name: 'DashboardRepository');
       return userStats;
+    } on DioException catch (dioError) {
+      developer.log('DioException in getTodayUserStats: ${dioError.toString()}', name: 'DashboardRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'DashboardRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error fetching user stats: ${e.toString()}', name: 'DashboardRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error

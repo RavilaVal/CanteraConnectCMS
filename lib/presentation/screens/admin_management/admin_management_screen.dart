@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:developer' as developer;
 
 import '../../../domain/entities/admin.dart';
 import '../../../domain/entities/paginated_response.dart';
 import '../../../data/repositories/admin_repository.dart';
+import '../../../domain/exceptions/unauthorized_exception.dart';
+import '../../../data/services/navigation_service.dart';
 import '../../widgets/sidebar_widget.dart';
 
 // Provider for AdminRepository
@@ -18,7 +21,23 @@ final adminsProvider = FutureProvider.family<PaginatedResponse<Admin>, Map<Strin
   final page = params['page'] as int? ?? 1;
   final pageSize = params['pageSize'] as int? ?? 10;
   final query = params['query'] as String?;
-  return repository.getAdmins(page: page, pageSize: pageSize, query: query);
+  
+  try {
+    return await repository.getAdmins(page: page, pageSize: pageSize, query: query);
+  } on UnauthorizedException catch (e) {
+    developer.log('UnauthorizedException caught in adminsProvider: ${e.message}', name: 'AdminManagementScreen');
+    
+    // Navigate to login screen
+    NavigationService.instance.navigateToLogin();
+    
+    // Return empty response to avoid UI crashes
+    return PaginatedResponse<Admin>(
+      data: [],
+      totalPages: 0,
+      totalItems: 0,
+      page: 1,
+    );
+  }
 });
 
 class AdminManagementScreen extends ConsumerStatefulWidget {
@@ -85,6 +104,16 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
         _isLoading = false;
         // Aplicar filtros después de cargar los datos
         _applyFilters();
+      });
+    } on UnauthorizedException catch (e) {
+      developer.log('UnauthorizedException caught in _fetchAdmins: ${e.message}', name: 'AdminManagementScreen');
+      
+      // Navigate to login screen
+      NavigationService.instance.navigateToLogin();
+      
+      // Don't set error state, just let the navigation happen
+      setState(() {
+        _isLoading = false;
       });
     } catch (e) {
       setState(() {
@@ -962,6 +991,14 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
                       // Refrescar la lista de administradores
                       _fetchAdmins();
                     }
+                  } on UnauthorizedException catch (e) {
+                    developer.log('UnauthorizedException caught in _showAddAdminModal: ${e.message}', name: 'AdminManagementScreen');
+                    
+                    // Close the modal and navigate to login
+                    if (context.mounted) {
+                      Navigator.pop(context);
+                    }
+                    NavigationService.instance.navigateToLogin();
                   } catch (e) {
                     // Manejar errores
                     setState(() {
@@ -1149,6 +1186,14 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
                       // Refrescar la lista de administradores
                       _fetchAdmins();
                     }
+                  } on UnauthorizedException catch (e) {
+                    developer.log('UnauthorizedException caught in _showEditAdminModal: ${e.message}', name: 'AdminManagementScreen');
+                    
+                    // Close the modal and navigate to login
+                    if (context.mounted) {
+                      Navigator.pop(context);
+                    }
+                    NavigationService.instance.navigateToLogin();
                   } catch (e) {
                     // Manejar errores
                     setState(() {
@@ -1272,6 +1317,14 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
                     // Refrescar la lista de administradores
                     _fetchAdmins();
                   }
+                } on UnauthorizedException catch (e) {
+                  developer.log('UnauthorizedException caught in _showToggleStatusModal: ${e.message}', name: 'AdminManagementScreen');
+                  
+                  // Close the modal and navigate to login
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                  }
+                  NavigationService.instance.navigateToLogin();
                 } catch (e) {
                   // Manejar errores
                   setState(() {
@@ -1387,6 +1440,14 @@ class _AdminManagementScreenState extends ConsumerState<AdminManagementScreen> {
                     // Refrescar la lista de administradores
                     _fetchAdmins();
                   }
+                } on UnauthorizedException catch (e) {
+                  developer.log('UnauthorizedException caught in _showDeleteAdminModal: ${e.message}', name: 'AdminManagementScreen');
+                  
+                  // Close the modal and navigate to login
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                  }
+                  NavigationService.instance.navigateToLogin();
                 } catch (e) {
                   // Manejar errores
                   setState(() {
@@ -1569,6 +1630,14 @@ void _showResetPasswordModal(BuildContext context, Admin admin) {
                     ),
                   );
                 }
+              } on UnauthorizedException catch (e) {
+                developer.log('UnauthorizedException caught in _showResetPasswordModal: ${e.message}', name: 'AdminManagementScreen');
+                
+                // Close the modal and navigate to login
+                if (context.mounted) {
+                  Navigator.pop(context);
+                }
+                NavigationService.instance.navigateToLogin();
               } catch (e) {
                 // Manejar errores
                 setState(() {

@@ -4,6 +4,7 @@ import 'dart:developer' as developer;
 import '../../domain/entities/worker.dart';
 import '../../domain/entities/department.dart';
 import '../../domain/entities/paginated_response.dart';
+import '../../domain/exceptions/unauthorized_exception.dart';
 
 class WorkerRepository {
   final Dio _dio;
@@ -19,6 +20,7 @@ class WorkerRepository {
   /// Fetches workers from the API with pagination
   /// 
   /// Makes a GET request to the API and returns a paginated response with Worker entities
+  /// Throws [UnauthorizedException] if the API responds with 401 Unauthorized
   Future<PaginatedResponse<Worker>> getWorkers({int page = 1, int pageSize = 1000, String? query, int? departmentId}) async {
     try {
       developer.log('Fetching workers from API', name: 'WorkerRepository');
@@ -82,6 +84,22 @@ class WorkerRepository {
       
       developer.log('Successfully loaded ${workers.length} workers (page ${paginatedResponse.page} of ${paginatedResponse.totalPages})', name: 'WorkerRepository');
       return paginatedResponse;
+    } on DioException catch (dioError) {
+      developer.log('DioException in getWorkers: ${dioError.toString()}', name: 'WorkerRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'WorkerRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error fetching workers: ${e.toString()}', name: 'WorkerRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
@@ -91,6 +109,7 @@ class WorkerRepository {
   /// Fetches all departments from the API
   /// 
   /// Makes a GET request to the API and returns a list of Department entities
+  /// Throws [UnauthorizedException] if the API responds with 401 Unauthorized
   Future<List<Department>> getDepartments() async {
     try {
       developer.log('Fetching departments from API', name: 'WorkerRepository');
@@ -129,6 +148,22 @@ class WorkerRepository {
       
       developer.log('Successfully loaded ${departments.length} departments', name: 'WorkerRepository');
       return departments;
+    } on DioException catch (dioError) {
+      developer.log('DioException in getDepartments: ${dioError.toString()}', name: 'WorkerRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'WorkerRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error fetching departments: ${e.toString()}', name: 'WorkerRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
@@ -138,6 +173,7 @@ class WorkerRepository {
   /// Adds a new worker to the system
   /// 
   /// Makes a POST request to the API with the worker's information
+  /// Throws [UnauthorizedException] if the API responds with 401 Unauthorized
   Future<Map<String, dynamic>> addWorker({
     required String firstName,
     required String lastName,
@@ -194,6 +230,22 @@ class WorkerRepository {
       developer.log('Add worker API response data: ${response.data}', name: 'WorkerRepository');
       
       return response.data;
+    } on DioException catch (dioError) {
+      developer.log('DioException in addWorker: ${dioError.toString()}', name: 'WorkerRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'WorkerRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error adding worker: ${e.toString()}', name: 'WorkerRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
@@ -203,6 +255,7 @@ class WorkerRepository {
   /// Updates an existing worker's information
   /// 
   /// Makes a PUT request to the API with the worker's updated information
+  /// Throws [UnauthorizedException] if the API responds with 401 Unauthorized
   Future<Map<String, dynamic>> updateWorker({
     required int id,
     required String firstName,
@@ -253,6 +306,22 @@ class WorkerRepository {
       developer.log('Update worker API response data: ${response.data}', name: 'WorkerRepository');
       
       return response.data;
+    } on DioException catch (dioError) {
+      developer.log('DioException in updateWorker: ${dioError.toString()}', name: 'WorkerRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'WorkerRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error updating worker: ${e.toString()}', name: 'WorkerRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
@@ -262,6 +331,7 @@ class WorkerRepository {
   /// Deletes a worker from the system
   /// 
   /// Makes a DELETE request to the API with the worker's ID
+  /// Throws [UnauthorizedException] if the API responds with 401 Unauthorized
   Future<Map<String, dynamic>> deleteWorker({required int id}) async {
     try {
       developer.log('Deleting worker with ID: $id', name: 'WorkerRepository');
@@ -293,6 +363,22 @@ class WorkerRepository {
       developer.log('Delete worker API response data: ${response.data}', name: 'WorkerRepository');
       
       return response.data;
+    } on DioException catch (dioError) {
+      developer.log('DioException in deleteWorker: ${dioError.toString()}', name: 'WorkerRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'WorkerRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error deleting worker: ${e.toString()}', name: 'WorkerRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error
@@ -302,6 +388,7 @@ class WorkerRepository {
   /// Updates a worker's password
   /// 
   /// Makes a POST request to the API to update or autogenerate a worker's password
+  /// Throws [UnauthorizedException] if the API responds with 401 Unauthorized
   Future<Map<String, dynamic>> updateWorkerPassword({
     required int id,
     required bool autogeneratePassword,
@@ -350,6 +437,22 @@ class WorkerRepository {
       developer.log('Update password API response data: ${response.data}', name: 'WorkerRepository');
       
       return response.data;
+    } on DioException catch (dioError) {
+      developer.log('DioException in updateWorkerPassword: ${dioError.toString()}', name: 'WorkerRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'WorkerRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error updating worker password: ${e.toString()}', name: 'WorkerRepository', error: e);
       rethrow; // Rethrow to let the caller handle the error

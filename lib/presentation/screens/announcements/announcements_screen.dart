@@ -8,6 +8,8 @@ import 'dart:developer' as developer;
 
 import '../../../data/repositories/announcement_repository.dart';
 import '../../../domain/entities/announcement.dart';
+import '../../../domain/exceptions/unauthorized_exception.dart';
+import '../../../data/services/navigation_service.dart';
 import '../../widgets/sidebar_widget.dart';
 
 class AnnouncementsScreen extends StatefulWidget {
@@ -58,6 +60,16 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       });
       
       developer.log('Successfully loaded ${announcements.length} announcements', name: 'AnnouncementsScreen');
+    } on UnauthorizedException catch (e) {
+      developer.log('UnauthorizedException caught in _fetchAnnouncements: ${e.message}', name: 'AnnouncementsScreen');
+      
+      // Navigate to login screen
+      NavigationService.instance.navigateToLogin();
+      
+      // Don't set error state since we're redirecting to login
+      setState(() {
+        _isLoading = false;
+      });
     } catch (e) {
       developer.log('Error fetching announcements: ${e.toString()}', name: 'AnnouncementsScreen', error: e);
       
@@ -879,6 +891,14 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                         );
                       }
                     }
+                  } on UnauthorizedException catch (e) {
+                    developer.log('UnauthorizedException caught in _showAnnouncementFormDialog: ${e.message}', name: 'AnnouncementsScreen');
+                    
+                    // Navigate to login screen
+                    NavigationService.instance.navigateToLogin();
+                    
+                    // Close the dialog
+                    Navigator.pop(dialogContext);
                   } catch (e) {
                     developer.log('Error saving announcement: ${e.toString()}', name: 'AnnouncementsScreen', error: e);
                     
@@ -998,6 +1018,14 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                       ),
                     );
                   }
+                } on UnauthorizedException catch (e) {
+                  developer.log('UnauthorizedException caught in _showDeleteConfirmationDialog: ${e.message}', name: 'AnnouncementsScreen');
+                  
+                  // Navigate to login screen
+                  NavigationService.instance.navigateToLogin();
+                  
+                  // Close the dialog
+                  Navigator.pop(dialogContext);
                 } catch (e) {
                   developer.log('Error deleting announcement: ${e.toString()}', name: 'AnnouncementsScreen', error: e);
                   

@@ -3,6 +3,9 @@ import '../repositories/worker_repository.dart';
 import '../../domain/entities/worker.dart';
 import '../../domain/entities/department.dart';
 import '../../domain/entities/paginated_response.dart';
+import '../../domain/exceptions/unauthorized_exception.dart';
+import '../services/navigation_service.dart';
+import 'dart:developer' as developer;
 
 // Provider for the WorkerRepository instance
 final workerRepositoryProvider = Provider<WorkerRepository>((ref) {
@@ -12,24 +15,54 @@ final workerRepositoryProvider = Provider<WorkerRepository>((ref) {
 // Provider for the paginated worker response
 final workersPaginatedProvider = FutureProvider.family<PaginatedResponse<Worker>, ({int page, int pageSize, String? query, int? departmentId})>(
   (ref, params) async {
-    final repository = ref.watch(workerRepositoryProvider);
-    return repository.getWorkers(page: params.page, pageSize: params.pageSize, query: params.query, departmentId: params.departmentId);
+    try {
+      final repository = ref.watch(workerRepositoryProvider);
+      return await repository.getWorkers(page: params.page, pageSize: params.pageSize, query: params.query, departmentId: params.departmentId);
+    } on UnauthorizedException catch (e) {
+      developer.log('UnauthorizedException caught in workersPaginatedProvider: ${e.message}', name: 'WorkerProviders');
+      
+      // Navigate to login screen
+      NavigationService.instance.navigateToLogin();
+      
+      // Rethrow the exception so the UI can also handle it if needed
+      rethrow;
+    }
   },
 );
 
 // Provider for the worker list (backward compatibility - extracts data from paginated response)
 final workersProvider = FutureProvider.family<List<Worker>, ({int page, int pageSize, String? query, int? departmentId})>(
   (ref, params) async {
-    final paginatedResponse = await ref.watch(workersPaginatedProvider(params).future);
-    return paginatedResponse.data;
+    try {
+      final paginatedResponse = await ref.watch(workersPaginatedProvider(params).future);
+      return paginatedResponse.data;
+    } on UnauthorizedException catch (e) {
+      developer.log('UnauthorizedException caught in workersProvider: ${e.message}', name: 'WorkerProviders');
+      
+      // Navigate to login screen
+      NavigationService.instance.navigateToLogin();
+      
+      // Rethrow the exception so the UI can also handle it if needed
+      rethrow;
+    }
   },
 );
 
 // Provider for the departments list
 final departmentsProvider = FutureProvider<List<Department>>(
   (ref) async {
-    final repository = ref.watch(workerRepositoryProvider);
-    return repository.getDepartments();
+    try {
+      final repository = ref.watch(workerRepositoryProvider);
+      return await repository.getDepartments();
+    } on UnauthorizedException catch (e) {
+      developer.log('UnauthorizedException caught in departmentsProvider: ${e.message}', name: 'WorkerProviders');
+      
+      // Navigate to login screen
+      NavigationService.instance.navigateToLogin();
+      
+      // Rethrow the exception so the UI can also handle it if needed
+      rethrow;
+    }
   },
 );
 

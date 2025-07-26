@@ -1,11 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'dart:developer' as developer;
 import 'dart:async';
 import '../../domain/entities/daily_mood_stats.dart';
 import '../../domain/entities/mood_percentage.dart';
+import '../../domain/exceptions/unauthorized_exception.dart';
 
 /// Repository class for mood analysis-related API calls
 class MoodAnalysisRepository {
@@ -28,9 +27,8 @@ class MoodAnalysisRepository {
   /// 
   /// [startDate] and [endDate] must be in 'YYYY-MM-DD' format
   /// [moodId] is optional and filters results by mood (0 means 'Todos'/All moods)
-  /// [context] is required for navigation in case of 401 Unauthorized errors
+  /// Throws [UnauthorizedException] if the API responds with 401 Unauthorized
   Future<Map<String, dynamic>> getDailyMoodStats({
-    required BuildContext context,
     required String startDate,
     required String endDate,
     int moodId = 0,
@@ -119,26 +117,25 @@ class MoodAnalysisRepository {
         'dailyTopMoods': dailyTopMoods,
         'moodPercentages': moodPercentages,
       };
+    } on DioException catch (dioError) {
+      developer.log('DioException in getDailyMoodStats: ${dioError.toString()}', name: 'MoodAnalysisRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'MoodAnalysisRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error fetching daily mood stats: ${e.toString()}', 
         name: 'MoodAnalysisRepository', error: e);
-      
-      // Handle 401 Unauthorized errors by redirecting to login
-      if (e is DioException && e.response?.statusCode == 401) {
-        developer.log('401 Unauthorized error detected, redirecting to login', 
-          name: 'MoodAnalysisRepository');
-        
-        // Clear the stored auth token since it's invalid
-        await _secureStorage.delete(key: 'auth_token');
-        
-        // Navigate to login screen
-        if (context.mounted) {
-          context.go('/login');
-        }
-        
-        throw Exception('Sesión expirada. Por favor, inicia sesión nuevamente.');
-      }
-      
       rethrow; // Rethrow to let the caller handle the error
     }
   }
@@ -153,6 +150,7 @@ class MoodAnalysisRepository {
   /// - moods: List of mood objects with mood name, count, and percentage
   /// 
   /// Uses page=1 and page_size=100 by default
+  /// Throws [UnauthorizedException] if the API responds with 401 Unauthorized
   Future<List<Map<String, dynamic>>> getDailyMoodFullStatsPaginated() async {
     try {
       developer.log('Fetching daily mood full stats paginated from API', 
@@ -241,6 +239,22 @@ class MoodAnalysisRepository {
         name: 'MoodAnalysisRepository');
       
       return dailyMoodStats;
+    } on DioException catch (dioError) {
+      developer.log('DioException in getDailyMoodFullStatsPaginated: ${dioError.toString()}', name: 'MoodAnalysisRepository', error: dioError);
+      
+      // Check if the error is a 401 Unauthorized response
+      if (dioError.response?.statusCode == 401) {
+        developer.log('401 Unauthorized detected - clearing auth token and throwing UnauthorizedException', name: 'MoodAnalysisRepository');
+        
+        // Clear the stored authentication token since it's invalid
+        await _secureStorage.delete(key: 'auth_token');
+        
+        // Throw custom exception to be handled by the UI layer
+        throw const UnauthorizedException('Authentication token expired or invalid');
+      }
+      
+      // For other DioExceptions, rethrow as is
+      rethrow;
     } catch (e) {
       developer.log('Error fetching daily mood full stats paginated: ${e.toString()}', 
         name: 'MoodAnalysisRepository', error: e);

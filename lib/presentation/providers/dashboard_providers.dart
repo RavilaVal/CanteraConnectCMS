@@ -5,6 +5,9 @@ import '../../domain/entities/emotion_stats.dart';
 import '../../domain/entities/daily_mood_stats.dart';
 import '../../domain/entities/mood_percentage.dart';
 import '../../domain/entities/user_stats.dart';
+import '../../domain/exceptions/unauthorized_exception.dart';
+import '../../data/services/navigation_service.dart';
+import 'dart:developer' as developer;
 
 /// Provider for the dashboard repository
 final dashboardRepositoryProvider = Provider<DashboardRepository>((ref) {
@@ -28,6 +31,16 @@ final todayTopMoodProvider = FutureProvider.autoDispose<EmotionStats?>((ref) asy
       // El resultado puede ser null cuando no hay datos para hoy
       if (!completer.isCompleted) {
         completer.complete(result); // result puede ser null
+      }
+    } on UnauthorizedException catch (e) {
+      developer.log('UnauthorizedException caught in todayTopMoodProvider: ${e.message}', name: 'DashboardProviders');
+      
+      // Navigate to login screen
+      NavigationService.instance.navigateToLogin();
+      
+      // Complete with null instead of error to avoid UI crashes
+      if (!completer.isCompleted) {
+        completer.complete(null);
       }
     } catch (e) {
       if (!completer.isCompleted) {
@@ -63,6 +76,16 @@ final last30DaysMoodProvider = FutureProvider.autoDispose<List<DailyMoodStats>>(
       if (!completer.isCompleted) {
         completer.complete(result);
       }
+    } on UnauthorizedException catch (e) {
+      developer.log('UnauthorizedException caught in last30DaysMoodProvider: ${e.message}', name: 'DashboardProviders');
+      
+      // Navigate to login screen
+      NavigationService.instance.navigateToLogin();
+      
+      // Complete with empty list instead of error to avoid UI crashes
+      if (!completer.isCompleted) {
+        completer.complete([]);
+      }
     } catch (e) {
       if (!completer.isCompleted) {
         completer.completeError(e);
@@ -97,6 +120,16 @@ final todayMoodPercentageProvider = FutureProvider.autoDispose<List<MoodPercenta
       if (!completer.isCompleted) {
         completer.complete(result);
       }
+    } on UnauthorizedException catch (e) {
+      developer.log('UnauthorizedException caught in todayMoodPercentageProvider: ${e.message}', name: 'DashboardProviders');
+      
+      // Navigate to login screen
+      NavigationService.instance.navigateToLogin();
+      
+      // Complete with empty list instead of error to avoid UI crashes
+      if (!completer.isCompleted) {
+        completer.complete([]);
+      }
     } catch (e) {
       if (!completer.isCompleted) {
         completer.completeError(e);
@@ -130,6 +163,16 @@ final todayUserStatsProvider = FutureProvider.autoDispose<UserStats>((ref) async
       final result = await repository.getTodayUserStats();
       if (!completer.isCompleted) {
         completer.complete(result);
+      }
+    } on UnauthorizedException catch (e) {
+      developer.log('UnauthorizedException caught in todayUserStatsProvider: ${e.message}', name: 'DashboardProviders');
+      
+      // Navigate to login screen
+      NavigationService.instance.navigateToLogin();
+      
+      // Complete with default UserStats instead of error to avoid UI crashes
+      if (!completer.isCompleted) {
+        completer.complete(UserStats(usersPublishedToday: 0, totalEmployees: 0));
       }
     } catch (e) {
       if (!completer.isCompleted) {

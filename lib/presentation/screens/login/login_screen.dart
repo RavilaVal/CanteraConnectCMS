@@ -4,6 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:developer' as developer;
+import '../../../data/providers/auth_providers.dart';
+import '../../../data/providers/worker_providers.dart';
+import '../../providers/mood_analysis_providers.dart';
+import '../../providers/dashboard_providers.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -70,6 +74,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         await _secureStorage.write(key: 'token_timestamp', value: DateTime.now().millisecondsSinceEpoch.toString());
         
         developer.log('Token stored securely', name: 'LoginScreen');
+        
+        // Notify auth system of successful login and invalidate providers
+        await ref.read(authNotifierProvider.notifier).onLoginSuccess();
+        
+        // Invalidate all data providers to ensure fresh data with new token
+        // Worker providers
+        ref.invalidate(workersPaginatedProvider);
+        ref.invalidate(workersProvider);
+        ref.invalidate(departmentsProvider);
+        
+        // Dashboard providers
+        ref.invalidate(todayTopMoodProvider);
+        ref.invalidate(last30DaysMoodProvider);
+        ref.invalidate(todayMoodPercentageProvider);
+        ref.invalidate(todayUserStatsProvider);
+        
+        // Mood analysis providers
+        ref.invalidate(moodAnalysisProvider);
+        ref.invalidate(moodAnalysisRepositoryProvider);
+        
+        developer.log('All providers invalidated after successful login', name: 'LoginScreen');
         
         if (mounted) {
           setState(() {

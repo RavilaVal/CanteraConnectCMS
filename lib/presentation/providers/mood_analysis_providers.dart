@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/repositories/mood_analysis_repository.dart';
 import '../../domain/entities/daily_mood_stats.dart';
 import '../../domain/entities/mood_percentage.dart';
+import '../../domain/exceptions/unauthorized_exception.dart';
+import '../../data/services/navigation_service.dart';
+import 'dart:developer' as developer;
 
 /// Provider for the MoodAnalysisRepository
 final moodAnalysisRepositoryProvider = Provider<MoodAnalysisRepository>((ref) {
@@ -99,7 +102,6 @@ class MoodAnalysisNotifier extends StateNotifier<MoodAnalysisState> {
 
       // Call the repository
       final result = await _repository.getDailyMoodStats(
-        context: context,
         startDate: formattedStartDate,
         endDate: formattedEndDate,
         moodId: moodId,
@@ -110,6 +112,17 @@ class MoodAnalysisNotifier extends StateNotifier<MoodAnalysisState> {
         isLoading: false,
         dailyTopMoods: result['dailyTopMoods'] as List<DailyMoodStats>,
         moodPercentages: result['moodPercentages'] as List<MoodPercentage>,
+      );
+    } on UnauthorizedException catch (e) {
+      developer.log('UnauthorizedException caught in fetchDailyMoodStats: ${e.message}', name: 'MoodAnalysisProviders');
+      
+      // Navigate to login screen
+      NavigationService.instance.navigateToLogin();
+      
+      // Update state with error
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: 'Sesión expirada. Por favor, inicia sesión nuevamente.',
       );
     } catch (e) {
       // Update state with error
@@ -133,6 +146,17 @@ class MoodAnalysisNotifier extends StateNotifier<MoodAnalysisState> {
       state = state.copyWith(
         isLoadingFullStats: false,
         dailyMoodFullStats: result,
+      );
+    } on UnauthorizedException catch (e) {
+      developer.log('UnauthorizedException caught in fetchDailyMoodFullStatsPaginated: ${e.message}', name: 'MoodAnalysisProviders');
+      
+      // Navigate to login screen
+      NavigationService.instance.navigateToLogin();
+      
+      // Update state with error
+      state = state.copyWith(
+        isLoadingFullStats: false,
+        fullStatsErrorMessage: 'Sesión expirada. Por favor, inicia sesión nuevamente.',
       );
     } catch (e) {
       // Update state with error
