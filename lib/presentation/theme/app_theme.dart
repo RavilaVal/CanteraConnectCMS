@@ -58,7 +58,7 @@ class AppTheme {
       ),
       
       // Card Theme
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: _surfaceColor,
         elevation: 2,
         shape: RoundedRectangleBorder(
@@ -160,7 +160,7 @@ class AppTheme {
       ),
       
       // Dialog Theme
-      dialogTheme: DialogTheme(
+      dialogTheme: DialogThemeData(
         backgroundColor: _surfaceColor,
         elevation: 4,
         shape: RoundedRectangleBorder(
