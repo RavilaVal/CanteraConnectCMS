@@ -78,6 +78,12 @@ class SidebarWidget extends StatelessWidget {
                 ),
                 _buildNavItem(
                   context, 
+                  'Vacaciones Aprobadas', 
+                  Icons.check_circle_rounded,
+                  route: '/vacations',
+                ),
+                _buildNavItem(
+                  context, 
                   'Gestión de Administradores', 
                   Icons.admin_panel_settings_rounded,
                   route: '/admin-management',

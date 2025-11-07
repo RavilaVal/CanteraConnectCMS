@@ -36,6 +36,22 @@ class VacationRequestService {
     }
   }
 
+  Future<List<VacationRequest>> getAcceptedVacationRequests() async {
+    try {
+      final response = await _supabase
+          .from(_tableName)
+          .select()
+          .eq('estado', 'aceptada')
+          .order('fecha', ascending: false);
+
+      return (response as List)
+          .map((json) => VacationRequest.fromJson(json))
+          .toList();
+    } catch (e) {
+      throw Exception('Error al obtener solicitudes de vacaciones aceptadas: $e');
+    }
+  }
+
   Future<void> updateVacationRequestStatus(String id, String status) async {
     try {
       await _supabase
