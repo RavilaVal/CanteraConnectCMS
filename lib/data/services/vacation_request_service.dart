@@ -1,8 +1,10 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../domain/entities/vacation_request.dart';
+import 'webhook_service.dart';
 
 class VacationRequestService {
   final SupabaseClient _supabase = Supabase.instance.client;
+  final WebhookService _webhookService = WebhookService();
   static const String _tableName = 'cantera_connect_solicitud_vacaciones';
 
   Future<List<VacationRequest>> getVacationRequests() async {
@@ -52,6 +54,21 @@ class VacationRequestService {
     }
   }
 
+  /// Obtiene una solicitud específica por ID
+  Future<VacationRequest?> getVacationRequestById(String id) async {
+    try {
+      final response = await _supabase
+          .from(_tableName)
+          .select()
+          .eq('id', id)
+          .single();
+
+      return VacationRequest.fromJson(response);
+    } catch (e) {
+      throw Exception('Error al obtener solicitud de vacaciones: $e');
+    }
+  }
+
   Future<void> updateVacationRequestStatus(String id, String status) async {
     try {
       await _supabase
@@ -64,10 +81,50 @@ class VacationRequestService {
   }
 
   Future<void> acceptVacationRequest(String id) async {
-    await updateVacationRequestStatus(id, 'aceptada');
+    try {
+      // Primero obtenemos los datos de la solicitud
+      final request = await getVacationRequestById(id);
+      if (request == null) {
+        throw Exception('Solicitud no encontrada');
+      }
+
+      // Actualizamos el estado en la base de datos
+      await updateVacationRequestStatus(id, 'aceptada');
+
+      // Enviamos la confirmación al webhook
+      await _webhookService.sendVacationConfirmation(
+        estado: 'aceptada',
+        nombre: request.nombre,
+        correo: request.correo,
+        cantidadDias: request.cantidadDias,
+        fechas: request.fechas,
+      );
+    } catch (e) {
+      throw Exception('Error al aceptar solicitud de vacaciones: $e');
+    }
   }
 
   Future<void> rejectVacationRequest(String id) async {
-    await updateVacationRequestStatus(id, 'rechazada');
+    try {
+      // Primero obtenemos los datos de la solicitud
+      final request = await getVacationRequestById(id);
+      if (request == null) {
+        throw Exception('Solicitud no encontrada');
+      }
+
+      // Actualizamos el estado en la base de datos
+      await updateVacationRequestStatus(id, 'rechazada');
+
+      // Enviamos la confirmación al webhook
+      await _webhookService.sendVacationConfirmation(
+        estado: 'rechazada',
+        nombre: request.nombre,
+        correo: request.correo,
+        cantidadDias: request.cantidadDias,
+        fechas: request.fechas,
+      );
+    } catch (e) {
+      throw Exception('Error al rechazar solicitud de vacaciones: $e');
+    }
   }
 }
