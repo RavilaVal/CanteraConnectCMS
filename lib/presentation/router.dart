@@ -7,7 +7,6 @@ import 'package:happy_goal_cms/presentation/screens/announcements/announcements_
 import 'package:happy_goal_cms/presentation/screens/admin_management/admin_management_screen.dart';
 import 'package:happy_goal_cms/presentation/screens/worker_management/worker_management_wrapper.dart';
 import 'package:happy_goal_cms/presentation/screens/vacation_request/vacation_request.dart';
-import 'package:happy_goal_cms/presentation/screens/vacation/vacation.dart';
 import '../data/services/navigation_service.dart';
 
 /// Router configuration for the application
@@ -38,10 +37,6 @@ final router = GoRouter(
     GoRoute(
       path: '/vacation-requests',
       builder: (context, state) => const VacationRequestScreen(),
-    ),
-    GoRoute(
-      path: '/vacations',
-      builder: (context, state) => const VacationScreen(),
     ),
     GoRoute(
       path: '/admin-management',

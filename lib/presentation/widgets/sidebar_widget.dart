@@ -72,15 +72,9 @@ class SidebarWidget extends StatelessWidget {
                 ),
                 _buildNavItem(
                   context, 
-                  'Solicitudes de Vacaciones', 
+                  'Gestión de Vacaciones', 
                   Icons.beach_access_rounded,
                   route: '/vacation-requests',
-                ),
-                _buildNavItem(
-                  context, 
-                  'Vacaciones Aprobadas', 
-                  Icons.check_circle_rounded,
-                  route: '/vacations',
                 ),
                 _buildNavItem(
                   context, 
