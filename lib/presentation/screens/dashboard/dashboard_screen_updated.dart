@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -67,7 +66,8 @@ class DashboardScreen extends StatelessWidget {
             alignment: Alignment.center,
             child: Text(
               'Happy Goal CMS',
-              style: GoogleFonts.montserrat(
+              style: TextStyle(
+                fontFamily: 'Roboto',
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: colorScheme.onPrimary,
@@ -176,7 +176,8 @@ class DashboardScreen extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: GoogleFonts.openSans(
+                  style: TextStyle(
+                    fontFamily: 'Roboto',
                     fontSize: 16,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                     color: colorScheme.onPrimary.withOpacity(isSelected ? 1 : 0.7),
@@ -375,7 +376,8 @@ class DashboardScreen extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 8.0),
                     child: Text(
                       text,
-                      style: GoogleFonts.openSans(
+                      style: TextStyle(
+                        fontFamily: 'Roboto',
                         color: colorScheme.onPrimary.withOpacity(0.8),
                         fontSize: 12,
                       ),

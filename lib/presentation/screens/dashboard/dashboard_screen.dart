@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/dashboard_providers.dart';
 import '../../../domain/entities/daily_mood_stats.dart';
@@ -393,7 +392,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     padding: const EdgeInsets.only(top: 8.0),
                     child: Text(
                       text,
-                      style: GoogleFonts.openSans(
+                      style: TextStyle(
+                        fontFamily: 'Roboto',
                         color: colorScheme.onPrimary.withOpacity(0.8),
                         fontSize: 12,
                       ),

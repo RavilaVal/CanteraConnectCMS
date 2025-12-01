@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:developer' as developer;
@@ -31,7 +30,8 @@ class SidebarWidget extends StatelessWidget {
             alignment: Alignment.center,
             child: Text(
               'CanteraConnect',
-              style: GoogleFonts.montserrat(
+              style: TextStyle(
+                fontFamily: 'Roboto',
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: colorScheme.onPrimary,
@@ -145,7 +145,8 @@ class SidebarWidget extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: GoogleFonts.openSans(
+                  style: TextStyle(
+                    fontFamily: 'Roboto',
                     fontSize: 16,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                     color: colorScheme.onPrimary.withOpacity(isSelected ? 1 : 0.7),
@@ -179,14 +180,16 @@ class SidebarWidget extends StatelessWidget {
         return AlertDialog(
           title: Text(
             'Confirmar Cierre de Sesión',
-            style: GoogleFonts.montserrat(
+            style: TextStyle(
+              fontFamily: 'Roboto',
               fontWeight: FontWeight.w600,
               color: colorScheme.onSurface,
             ),
           ),
           content: Text(
             '¿Estás seguro de que deseas cerrar sesión? Tendrás que volver a iniciar sesión para acceder al sistema.',
-            style: GoogleFonts.openSans(
+            style: TextStyle(
+              fontFamily: 'Roboto',
               color: colorScheme.onSurface.withOpacity(0.8),
             ),
           ),
@@ -197,7 +200,8 @@ class SidebarWidget extends StatelessWidget {
               },
               child: Text(
                 'Cancelar',
-                style: GoogleFonts.openSans(
+                style: TextStyle(
+                  fontFamily: 'Roboto',
                   color: colorScheme.onSurface.withOpacity(0.6),
                   fontWeight: FontWeight.w500,
                 ),
@@ -212,9 +216,10 @@ class SidebarWidget extends StatelessWidget {
                 backgroundColor: colorScheme.error,
                 foregroundColor: colorScheme.onError,
               ),
-              child: Text(
+              child: const Text(
                 'Cerrar Sesión',
-                style: GoogleFonts.openSans(
+                style: TextStyle(
+                  fontFamily: 'Roboto',
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -245,9 +250,11 @@ class SidebarWidget extends StatelessWidget {
         // Show success message
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
+            content: const Text(
               'Sesión cerrada exitosamente',
-              style: GoogleFonts.openSans(),
+              style: TextStyle(
+                fontFamily: 'Roboto',
+              ),
             ),
             backgroundColor: Colors.green,
             duration: const Duration(seconds: 2),
@@ -261,9 +268,11 @@ class SidebarWidget extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
+            content: const Text(
               'Error al cerrar sesión. Inténtalo de nuevo.',
-              style: GoogleFonts.openSans(),
+              style: TextStyle(
+                fontFamily: 'Roboto',
+              ),
             ),
             backgroundColor: Colors.red,
             duration: const Duration(seconds: 3),

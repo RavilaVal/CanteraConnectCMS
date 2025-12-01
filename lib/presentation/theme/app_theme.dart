@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// App theme configuration for CANTERA DIGITAL brand identity
 class AppTheme {
@@ -50,7 +49,8 @@ class AppTheme {
         foregroundColor: _onPrimaryColor,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.montserrat(
+        titleTextStyle: const TextStyle(
+          fontFamily: 'Roboto',
           fontSize: 20,
           fontWeight: FontWeight.w600,
           color: _onPrimaryColor,
@@ -77,7 +77,8 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
           ),
-          textStyle: GoogleFonts.openSans(
+          textStyle: const TextStyle(
+            fontFamily: 'Roboto',
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
@@ -91,7 +92,8 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
           ),
-          textStyle: GoogleFonts.openSans(
+          textStyle: const TextStyle(
+            fontFamily: 'Roboto',
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
@@ -106,7 +108,8 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
           ),
-          textStyle: GoogleFonts.openSans(
+          textStyle: const TextStyle(
+            fontFamily: 'Roboto',
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
@@ -138,15 +141,18 @@ class AppTheme {
           borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide(color: _errorColor, width: 2),
         ),
-        labelStyle: GoogleFonts.openSans(
+        labelStyle: const TextStyle(
+          fontFamily: 'Roboto',
           color: _secondaryTextColor,
           fontSize: 16,
         ),
-        hintStyle: GoogleFonts.openSans(
+        hintStyle: TextStyle(
+          fontFamily: 'Roboto',
           color: _secondaryTextColor.withOpacity(0.6),
           fontSize: 16,
         ),
-        errorStyle: GoogleFonts.openSans(
+        errorStyle: const TextStyle(
+          fontFamily: 'Roboto',
           color: _errorColor,
           fontSize: 14,
         ),
@@ -166,12 +172,14 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
         ),
-        titleTextStyle: GoogleFonts.montserrat(
+        titleTextStyle: const TextStyle(
+          fontFamily: 'Roboto',
           fontSize: 20,
           fontWeight: FontWeight.w600,
           color: _primaryTextColor,
         ),
-        contentTextStyle: GoogleFonts.openSans(
+        contentTextStyle: const TextStyle(
+          fontFamily: 'Roboto',
           fontSize: 16,
           color: _primaryTextColor,
         ),
@@ -180,7 +188,8 @@ class AppTheme {
       // Snackbar Theme
       snackBarTheme: SnackBarThemeData(
         backgroundColor: _primaryColor,
-        contentTextStyle: GoogleFonts.openSans(
+        contentTextStyle: const TextStyle(
+          fontFamily: 'Roboto',
           color: _onPrimaryColor,
           fontSize: 16,
         ),
@@ -192,57 +201,66 @@ class AppTheme {
     );
   }
 
-  /// Build custom text theme with Montserrat for headings and Open Sans for body
+  /// Build custom text theme with Roboto for all text styles
   static TextTheme _buildTextTheme() {
-    return TextTheme(
+    return const TextTheme(
       // Display styles
-      displayLarge: GoogleFonts.montserrat(
+      displayLarge: TextStyle(
+        fontFamily: 'Roboto',
         fontSize: 57,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.25,
         color: _primaryTextColor,
       ),
-      displayMedium: GoogleFonts.montserrat(
+      displayMedium: TextStyle(
+        fontFamily: 'Roboto',
         fontSize: 45,
         fontWeight: FontWeight.w700,
         color: _primaryTextColor,
       ),
-      displaySmall: GoogleFonts.montserrat(
+      displaySmall: TextStyle(
+        fontFamily: 'Roboto',
         fontSize: 36,
         fontWeight: FontWeight.w600,
         color: _primaryTextColor,
       ),
       
       // Headline styles
-      headlineLarge: GoogleFonts.montserrat(
+      headlineLarge: TextStyle(
+        fontFamily: 'Roboto',
         fontSize: 32,
         fontWeight: FontWeight.w600,
         color: _primaryTextColor,
       ),
-      headlineMedium: GoogleFonts.montserrat(
+      headlineMedium: TextStyle(
+        fontFamily: 'Roboto',
         fontSize: 28,
         fontWeight: FontWeight.w600,
         color: _primaryTextColor,
       ),
-      headlineSmall: GoogleFonts.montserrat(
+      headlineSmall: TextStyle(
+        fontFamily: 'Roboto',
         fontSize: 24,
         fontWeight: FontWeight.w600,
         color: _primaryTextColor,
       ),
       
       // Title styles
-      titleLarge: GoogleFonts.montserrat(
+      titleLarge: TextStyle(
+        fontFamily: 'Roboto',
         fontSize: 22,
         fontWeight: FontWeight.w600,
         color: _primaryTextColor,
       ),
-      titleMedium: GoogleFonts.montserrat(
+      titleMedium: TextStyle(
+        fontFamily: 'Roboto',
         fontSize: 16,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.15,
         color: _primaryTextColor,
       ),
-      titleSmall: GoogleFonts.montserrat(
+      titleSmall: TextStyle(
+        fontFamily: 'Roboto',
         fontSize: 14,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.1,
@@ -250,19 +268,22 @@ class AppTheme {
       ),
       
       // Body styles
-      bodyLarge: GoogleFonts.openSans(
+      bodyLarge: TextStyle(
+        fontFamily: 'Roboto',
         fontSize: 16,
         fontWeight: FontWeight.w400,
         letterSpacing: 0.15,
         color: _primaryTextColor,
       ),
-      bodyMedium: GoogleFonts.openSans(
+      bodyMedium: TextStyle(
+        fontFamily: 'Roboto',
         fontSize: 14,
         fontWeight: FontWeight.w400,
         letterSpacing: 0.25,
         color: _primaryTextColor,
       ),
-      bodySmall: GoogleFonts.openSans(
+      bodySmall: TextStyle(
+        fontFamily: 'Roboto',
         fontSize: 12,
         fontWeight: FontWeight.w400,
         letterSpacing: 0.4,
@@ -270,19 +291,22 @@ class AppTheme {
       ),
       
       // Label styles
-      labelLarge: GoogleFonts.openSans(
+      labelLarge: TextStyle(
+        fontFamily: 'Roboto',
         fontSize: 14,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.1,
         color: _primaryTextColor,
       ),
-      labelMedium: GoogleFonts.openSans(
+      labelMedium: TextStyle(
+        fontFamily: 'Roboto',
         fontSize: 12,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.5,
         color: _primaryTextColor,
       ),
-      labelSmall: GoogleFonts.openSans(
+      labelSmall: TextStyle(
+        fontFamily: 'Roboto',
         fontSize: 11,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.5,
