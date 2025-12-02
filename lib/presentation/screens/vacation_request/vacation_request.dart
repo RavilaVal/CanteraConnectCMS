@@ -184,31 +184,28 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
         
         for (var request in allRequests) {
           try {
-            // Parsear las fechas de la solicitud (formato: "DD/MM/YYYY, DD/MM/YYYY")
+            // Parsear las fechas de la solicitud como listado de días individuales
+            // Formato: "DD/MM/YYYY, DD/MM/YYYY, DD/MM/YYYY, ..."
             final fechasParts = request.fechas.split(',');
-            if (fechasParts.length == 2) {
-              final startDate = _parseDate(fechasParts[0].trim());
-              final endDate = _parseDate(fechasParts[1].trim());
+            
+            // Procesar cada fecha individual
+            for (var fechaStr in fechasParts) {
+              final date = _parseDate(fechaStr.trim());
               
-              if (startDate != null && endDate != null) {
-                // Agregar cada día del rango
-                for (var date = startDate; 
-                     date.isBefore(endDate.add(const Duration(days: 1))); 
-                     date = date.add(const Duration(days: 1))) {
-                  final normalizedDate = DateTime(date.year, date.month, date.day);
-                  
-                  if (!requestsByDate.containsKey(normalizedDate)) {
-                    requestsByDate[normalizedDate] = {
-                      'aceptada': 0,
-                      'rechazada': 0,
-                      'pendiente': 0,
-                    };
-                  }
-                  
-                  final estado = request.estado ?? 'pendiente';
-                  requestsByDate[normalizedDate]![estado] = 
-                      (requestsByDate[normalizedDate]![estado] ?? 0) + 1;
+              if (date != null) {
+                final normalizedDate = DateTime(date.year, date.month, date.day);
+                
+                if (!requestsByDate.containsKey(normalizedDate)) {
+                  requestsByDate[normalizedDate] = {
+                    'aceptada': 0,
+                    'rechazada': 0,
+                    'pendiente': 0,
+                  };
                 }
+                
+                final estado = request.estado ?? 'pendiente';
+                requestsByDate[normalizedDate]![estado] = 
+                    (requestsByDate[normalizedDate]![estado] ?? 0) + 1;
               }
             }
           } catch (e) {
@@ -439,21 +436,25 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
           ),
           // Indicadores de solicitudes centrados
           if (acceptedCount > 0 || rejectedCount > 0 || pendingCount > 0)
-            Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (pendingCount > 0)
-                    _buildIndicator(pendingCount, Colors.amber[700]!),
-                  if (pendingCount > 0 && (acceptedCount > 0 || rejectedCount > 0))
-                    const SizedBox(height: 4),
-                  if (acceptedCount > 0)
-                    _buildIndicator(acceptedCount, Colors.green[600]!),
-                  if (acceptedCount > 0 && rejectedCount > 0)
-                    const SizedBox(height: 4),
-                  if (rejectedCount > 0)
-                    _buildIndicator(rejectedCount, Colors.red[600]!),
-                ],
+            Positioned(
+              left: 4,
+              right: 4,
+              top: 28,
+              bottom: 4,
+              child: Center(
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 4,
+                  runSpacing: 2,
+                  children: [
+                    if (pendingCount > 0)
+                      _buildIndicator(pendingCount, Colors.amber[700]!),
+                    if (acceptedCount > 0)
+                      _buildIndicator(acceptedCount, Colors.green[600]!),
+                    if (rejectedCount > 0)
+                      _buildIndicator(rejectedCount, Colors.red[600]!),
+                  ],
+                ),
               ),
             ),
         ],
@@ -464,8 +465,7 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
   // Método para construir indicadores de cantidad
   Widget _buildIndicator(int count, Color color) {
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(4),
@@ -474,7 +474,7 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
         '$count',
         style: const TextStyle(
           color: Colors.white,
-          fontSize: 14,
+          fontSize: 12,
           fontWeight: FontWeight.bold,
         ),
       ),
