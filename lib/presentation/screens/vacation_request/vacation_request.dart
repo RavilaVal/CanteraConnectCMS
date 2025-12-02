@@ -17,6 +17,7 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay;
   CalendarFormat _calendarFormat = CalendarFormat.month;
+  String _calendarFilter = 'all'; // 'all', 'accepted', 'rejected', 'pending'
 
   @override
   void initState() {
@@ -79,7 +80,10 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
                               IconButton(
                                 onPressed: () {
                                   // Actualizar según la pestaña activa
-                                  if (_tabController.index == 1) {
+                                  if (_tabController.index == 0) {
+                                    // Pestaña Calendario
+                                    ref.read(allVacationRequestsNotifierProvider.notifier).refresh();
+                                  } else if (_tabController.index == 1) {
                                     // Pestaña Autorizadas
                                     ref.read(acceptedVacationRequestsNotifierProvider.notifier).refresh();
                                   } else if (_tabController.index == 2) {
@@ -167,156 +171,312 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
 
   // Widget para la pestaña de calendario
   Widget _buildCalendarTab() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
+    final allRequestsAsync = ref.watch(allVacationRequestsNotifierProvider);
+    
+    return allRequestsAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, stack) => Center(
+        child: Text('Error al cargar solicitudes: $error'),
+      ),
+      data: (allRequests) {
+        // Organizar solicitudes por fecha
+        final Map<DateTime, Map<String, int>> requestsByDate = {};
+        
+        for (var request in allRequests) {
+          try {
+            // Parsear las fechas de la solicitud (formato: "DD/MM/YYYY, DD/MM/YYYY")
+            final fechasParts = request.fechas.split(',');
+            if (fechasParts.length == 2) {
+              final startDate = _parseDate(fechasParts[0].trim());
+              final endDate = _parseDate(fechasParts[1].trim());
+              
+              if (startDate != null && endDate != null) {
+                // Agregar cada día del rango
+                for (var date = startDate; 
+                     date.isBefore(endDate.add(const Duration(days: 1))); 
+                     date = date.add(const Duration(days: 1))) {
+                  final normalizedDate = DateTime(date.year, date.month, date.day);
+                  
+                  if (!requestsByDate.containsKey(normalizedDate)) {
+                    requestsByDate[normalizedDate] = {
+                      'aceptada': 0,
+                      'rechazada': 0,
+                      'pendiente': 0,
+                    };
+                  }
+                  
+                  final estado = request.estado ?? 'pendiente';
+                  requestsByDate[normalizedDate]![estado] = 
+                      (requestsByDate[normalizedDate]![estado] ?? 0) + 1;
+                }
+              }
+            }
+          } catch (e) {
+            // Ignorar errores de parseo
+          }
+        }
+        
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              // Filtros
+              Card(
+                elevation: 2,
+                shadowColor: Colors.grey.withOpacity(0.1),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _buildFilterButton('Todo', 'all'),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildFilterButton('Autorizadas', 'aceptada'),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildFilterButton('No Autorizadas', 'rechazada'),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildFilterButton('Por Autorizar', 'pendiente'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              // Card con el calendario
+              Card(
+                elevation: 2,
+                shadowColor: Colors.grey.withOpacity(0.1),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: TableCalendar(
+                    firstDay: DateTime.utc(2020, 1, 1),
+                    lastDay: DateTime.utc(2030, 12, 31),
+                    focusedDay: _focusedDay,
+                    calendarFormat: _calendarFormat,
+                    locale: 'es_MX',
+                    selectedDayPredicate: (day) {
+                      return isSameDay(_selectedDay, day);
+                    },
+                    onDaySelected: (selectedDay, focusedDay) {
+                      setState(() {
+                        _selectedDay = selectedDay;
+                        _focusedDay = focusedDay;
+                      });
+                    },
+                    onFormatChanged: (format) {
+                      setState(() {
+                        _calendarFormat = format;
+                      });
+                    },
+                    onPageChanged: (focusedDay) {
+                      _focusedDay = focusedDay;
+                    },
+                    // Builder personalizado para mostrar indicadores
+                    calendarBuilders: CalendarBuilders(
+                      defaultBuilder: (context, day, focusedDay) {
+                        return _buildDayCell(day, requestsByDate);
+                      },
+                      todayBuilder: (context, day, focusedDay) {
+                        return _buildDayCell(day, requestsByDate, isToday: true);
+                      },
+                      selectedBuilder: (context, day, focusedDay) {
+                        return _buildDayCell(day, requestsByDate, isSelected: true);
+                      },
+                    ),
+                    // Estilos del calendario
+                    calendarStyle: const CalendarStyle(
+                      outsideDaysVisible: false,
+                      cellMargin: EdgeInsets.all(2),
+                      cellPadding: EdgeInsets.zero,
+                    ),
+                    headerStyle: HeaderStyle(
+                      formatButtonVisible: false,
+                      titleCentered: true,
+                      titleTextStyle: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    daysOfWeekStyle: DaysOfWeekStyle(
+                      weekdayStyle: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey[700],
+                        fontSize: 14,
+                      ),
+                      weekendStyle: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: Colors.red[400],
+                        fontSize: 14,
+                      ),
+                    ),
+                    rowHeight: 100,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // Método para parsear fechas
+  DateTime? _parseDate(String dateStr) {
+    try {
+      final parts = dateStr.split('/');
+      if (parts.length == 3) {
+        return DateTime(
+          int.parse(parts[2]), // año
+          int.parse(parts[1]), // mes
+          int.parse(parts[0]), // día
+        );
+      }
+    } catch (e) {
+      // Ignorar errores
+    }
+    return null;
+  }
+
+  // Método para construir botones de filtro
+  Widget _buildFilterButton(String label, String filterValue) {
+    final isSelected = _calendarFilter == filterValue;
+    
+    return ElevatedButton(
+      onPressed: () {
+        setState(() {
+          _calendarFilter = filterValue;
+        });
+      },
+      style: ElevatedButton.styleFrom(
+        backgroundColor: isSelected 
+            ? Theme.of(context).primaryColor 
+            : Colors.grey[200],
+        foregroundColor: isSelected 
+            ? Colors.white 
+            : Colors.grey[700],
+        elevation: isSelected ? 2 : 0,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+        ),
+      ),
+    );
+  }
+
+  // Método para construir celdas del calendario con indicadores
+  Widget _buildDayCell(
+    DateTime day, 
+    Map<DateTime, Map<String, int>> requestsByDate,
+    {bool isToday = false, bool isSelected = false}
+  ) {
+    final normalizedDay = DateTime(day.year, day.month, day.day);
+    final counts = requestsByDate[normalizedDay];
+    
+    // Filtrar conteos según el filtro seleccionado
+    int acceptedCount = 0;
+    int rejectedCount = 0;
+    int pendingCount = 0;
+    
+    if (counts != null) {
+      if (_calendarFilter == 'all' || _calendarFilter == 'aceptada') {
+        acceptedCount = counts['aceptada'] ?? 0;
+      }
+      if (_calendarFilter == 'all' || _calendarFilter == 'rechazada') {
+        rejectedCount = counts['rechazada'] ?? 0;
+      }
+      if (_calendarFilter == 'all' || _calendarFilter == 'pendiente') {
+        pendingCount = counts['pendiente'] ?? 0;
+      }
+    }
+    
+    return Container(
+      margin: const EdgeInsets.all(1),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(
+          color: isSelected 
+              ? Theme.of(context).primaryColor
+              : Colors.grey[300]!,
+          width: isSelected ? 2 : 1,
+        ),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Stack(
         children: [
-          // Card con el calendario
-          Card(
-            elevation: 2,
-            shadowColor: Colors.grey.withOpacity(0.1),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: TableCalendar(
-                firstDay: DateTime.utc(2020, 1, 1),
-                lastDay: DateTime.utc(2030, 12, 31),
-                focusedDay: _focusedDay,
-                calendarFormat: _calendarFormat,
-                selectedDayPredicate: (day) {
-                  return isSameDay(_selectedDay, day);
-                },
-                onDaySelected: (selectedDay, focusedDay) {
-                  setState(() {
-                    _selectedDay = selectedDay;
-                    _focusedDay = focusedDay;
-                  });
-                },
-                onFormatChanged: (format) {
-                  setState(() {
-                    _calendarFormat = format;
-                  });
-                },
-                onPageChanged: (focusedDay) {
-                  _focusedDay = focusedDay;
-                },
-                // Estilos del calendario
-                calendarStyle: CalendarStyle(
-                  todayDecoration: BoxDecoration(
-                    color: Theme.of(context).primaryColor.withOpacity(0.5),
-                    shape: BoxShape.circle,
-                  ),
-                  selectedDecoration: BoxDecoration(
-                    color: Theme.of(context).primaryColor,
-                    shape: BoxShape.circle,
-                  ),
-                  weekendTextStyle: TextStyle(
-                    color: Colors.red[400],
-                  ),
-                  outsideDaysVisible: false,
-                ),
-                headerStyle: HeaderStyle(
-                  formatButtonVisible: true,
-                  titleCentered: true,
-                  formatButtonShowsNext: false,
-                  formatButtonDecoration: BoxDecoration(
-                    color: Theme.of(context).primaryColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  formatButtonTextStyle: TextStyle(
-                    color: Theme.of(context).primaryColor,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  titleTextStyle: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                daysOfWeekStyle: DaysOfWeekStyle(
-                  weekdayStyle: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey[700],
-                  ),
-                  weekendStyle: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: Colors.red[400],
-                  ),
-                ),
+          // Número del día en la esquina superior izquierda
+          Positioned(
+            top: 4,
+            left: 6,
+            child: Text(
+              '${day.day}',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: isToday 
+                    ? Theme.of(context).primaryColor 
+                    : Colors.grey[800],
               ),
             ),
           ),
-          const SizedBox(height: 16),
-          // Información del día seleccionado
-          if (_selectedDay != null)
-            Card(
-              elevation: 2,
-              shadowColor: Colors.grey.withOpacity(0.1),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.event_rounded,
-                          color: Theme.of(context).primaryColor,
-                          size: 24,
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          'Día seleccionado',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.grey[800],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.grey[50],
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.calendar_today_rounded,
-                            size: 20,
-                            color: Colors.grey[600],
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            '${_selectedDay!.day}/${_selectedDay!.month}/${_selectedDay!.year}',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Las vacaciones programadas para este día se mostrarán aquí próximamente.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey[600],
-                      ),
-                    ),
-                  ],
-                ),
+          // Indicadores de solicitudes centrados
+          if (acceptedCount > 0 || rejectedCount > 0 || pendingCount > 0)
+            Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (pendingCount > 0)
+                    _buildIndicator(pendingCount, Colors.amber[700]!),
+                  if (pendingCount > 0 && (acceptedCount > 0 || rejectedCount > 0))
+                    const SizedBox(height: 4),
+                  if (acceptedCount > 0)
+                    _buildIndicator(acceptedCount, Colors.green[600]!),
+                  if (acceptedCount > 0 && rejectedCount > 0)
+                    const SizedBox(height: 4),
+                  if (rejectedCount > 0)
+                    _buildIndicator(rejectedCount, Colors.red[600]!),
+                ],
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  // Método para construir indicadores de cantidad
+  Widget _buildIndicator(int count, Color color) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        '$count',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     );
   }
