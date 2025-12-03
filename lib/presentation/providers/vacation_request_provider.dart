@@ -34,6 +34,12 @@ final allVacationRequestsNotifierProvider =
   return AllVacationRequestsNotifier(service);
 });
 
+final rejectedVacationRequestsNotifierProvider = 
+    StateNotifierProvider<RejectedVacationRequestsNotifier, AsyncValue<List<VacationRequest>>>((ref) {
+  final service = ref.read(vacationRequestServiceProvider);
+  return RejectedVacationRequestsNotifier(service);
+});
+
 class VacationRequestsNotifier extends StateNotifier<AsyncValue<List<VacationRequest>>> {
   final VacationRequestService _service;
 
@@ -117,5 +123,27 @@ class AllVacationRequestsNotifier extends StateNotifier<AsyncValue<List<Vacation
 
   void refresh() {
     loadAllVacationRequests();
+  }
+}
+
+class RejectedVacationRequestsNotifier extends StateNotifier<AsyncValue<List<VacationRequest>>> {
+  final VacationRequestService _service;
+
+  RejectedVacationRequestsNotifier(this._service) : super(const AsyncValue.loading()) {
+    loadRejectedVacationRequests();
+  }
+
+  Future<void> loadRejectedVacationRequests() async {
+    state = const AsyncValue.loading();
+    try {
+      final requests = await _service.getRejectedVacationRequests();
+      state = AsyncValue.data(requests);
+    } catch (error, stackTrace) {
+      state = AsyncValue.error(error, stackTrace);
+    }
+  }
+
+  void refresh() {
+    loadRejectedVacationRequests();
   }
 }

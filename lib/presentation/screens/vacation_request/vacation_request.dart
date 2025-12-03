@@ -4,6 +4,7 @@ import 'package:table_calendar/table_calendar.dart';
 import '../../providers/vacation_request_provider.dart';
 import '../../../domain/entities/vacation_request.dart';
 import '../../widgets/sidebar_widget.dart';
+import 'rejected_vacation_card.dart';
 
 class VacationRequestScreen extends ConsumerStatefulWidget {
   const VacationRequestScreen({super.key});
@@ -22,7 +23,7 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this, initialIndex: 2);
+    _tabController = TabController(length: 4, vsync: this, initialIndex: 0);
     _selectedDay = _focusedDay;
   }
 
@@ -89,6 +90,9 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
                                   } else if (_tabController.index == 2) {
                                     // Pestaña Por Autorizar
                                     ref.read(vacationRequestsNotifierProvider.notifier).refresh();
+                                  } else if (_tabController.index == 3) {
+                                    // Pestaña No Autorizadas
+                                    ref.read(rejectedVacationRequestsNotifierProvider.notifier).refresh();
                                   }
                                 },
                                 icon: const Icon(Icons.refresh_rounded),
@@ -152,11 +156,7 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
                         _buildPendingRequestsTab(vacationRequestsAsync),
                         
                         // Tab 4: No Autorizadas
-                        _buildEmptyTab(
-                          icon: Icons.cancel_rounded,
-                          title: 'Vacaciones No Autorizadas',
-                          message: 'Las solicitudes de vacaciones rechazadas se mostrarán aquí',
-                        ),
+                        _buildRejectedRequestsTab(),
                       ],
                     ),
                   ),
@@ -237,11 +237,11 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: _buildFilterButton('No Autorizadas', 'rechazada'),
+                        child: _buildFilterButton('Por Autorizar', 'pendiente'),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: _buildFilterButton('Por Autorizar', 'pendiente'),
+                        child: _buildFilterButton('No Autorizadas', 'rechazada'),
                       ),
                     ],
                   ),
@@ -477,47 +477,6 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
           fontSize: 12,
           fontWeight: FontWeight.bold,
         ),
-      ),
-    );
-  }
-
-  // Widget para pestañas vacías
-  Widget _buildEmptyTab({
-    required IconData icon,
-    required String title,
-    required String message,
-  }) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            icon,
-            size: 80,
-            color: Colors.grey[300],
-          ),
-          const SizedBox(height: 24),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: Colors.grey[700],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 48),
-            child: Text(
-              message,
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey[500],
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -805,6 +764,124 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
             itemBuilder: (context, index) {
               final request = requests[index];
               return AcceptedVacationCard(request: request);
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  // Widget para la pestaña de solicitudes rechazadas
+  Widget _buildRejectedRequestsTab() {
+    final rejectedVacationRequestsAsync = ref.watch(rejectedVacationRequestsNotifierProvider);
+    
+    return rejectedVacationRequestsAsync.when(
+      loading: () => const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text(
+              'Cargando vacaciones rechazadas...',
+              style: TextStyle(
+                fontSize: 16,
+                color: Colors.grey,
+              ),
+            ),
+          ],
+        ),
+      ),
+      error: (error, stack) => Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.error_outline_rounded,
+              size: 64,
+              color: Colors.red[300],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Error al cargar las vacaciones',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey[800],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              error.toString(),
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey[600],
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: () {
+                ref.read(rejectedVacationRequestsNotifierProvider.notifier).refresh();
+              },
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Reintentar'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).primaryColor,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      data: (requests) {
+        if (requests.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.cancel_outlined,
+                  size: 64,
+                  color: Colors.grey[400],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'No hay vacaciones rechazadas',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey[600],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Las vacaciones rechazadas aparecerán aquí cuando estén disponibles',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.grey[500],
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          );
+        }
+
+        return RefreshIndicator(
+          onRefresh: () async {
+            ref.read(rejectedVacationRequestsNotifierProvider.notifier).refresh();
+          },
+          child: ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: requests.length,
+            itemBuilder: (context, index) {
+              final request = requests[index];
+              return RejectedVacationCard(request: request);
             },
           ),
         );

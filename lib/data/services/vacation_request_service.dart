@@ -54,6 +54,22 @@ class VacationRequestService {
     }
   }
 
+  Future<List<VacationRequest>> getRejectedVacationRequests() async {
+    try {
+      final response = await _supabase
+          .from(_tableName)
+          .select()
+          .eq('estado', 'rechazada')
+          .order('fecha', ascending: false);
+
+      return (response as List)
+          .map((json) => VacationRequest.fromJson(json))
+          .toList();
+    } catch (e) {
+      throw Exception('Error al obtener solicitudes de vacaciones rechazadas: $e');
+    }
+  }
+
   /// Obtiene una solicitud específica por ID
   Future<VacationRequest?> getVacationRequestById(String id) async {
     try {
