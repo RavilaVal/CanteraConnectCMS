@@ -1079,6 +1079,48 @@ class VacationRequestCard extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 16),
+            // Sección de aprobaciones
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.blue[50],
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: Colors.blue.withOpacity(0.3),
+                  width: 1,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.verified_user_rounded,
+                        size: 18,
+                        color: Colors.blue[700],
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Estado de Aprobaciones',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.blue[700],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _buildApprovalRow('Recursos Humanos', request.aprobacionRh),
+                  const SizedBox(height: 8),
+                  _buildApprovalRow('Líder', request.aprobacionLider),
+                  const SizedBox(height: 8),
+                  _buildApprovalRow('Project Manager', request.aprobacionPm),
+                ],
+              ),
+            ),
             const SizedBox(height: 20),
             Row(
               children: [
@@ -1149,6 +1191,62 @@ class VacationRequestCard extends StatelessWidget {
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildApprovalRow(String label, bool? approvalStatus) {
+    // Determinar el estado: null = Pendiente, true = Aprobado, false = Rechazado
+    final String statusText;
+    final Color statusColor;
+    final IconData statusIcon;
+    
+    if (approvalStatus == null) {
+      statusText = 'Pendiente';
+      statusColor = Colors.amber[700]!;
+      statusIcon = Icons.pending_rounded;
+    } else if (approvalStatus) {
+      statusText = 'Aprobado';
+      statusColor = Colors.green[600]!;
+      statusIcon = Icons.check_circle_rounded;
+    } else {
+      statusText = 'Rechazado';
+      statusColor = Colors.red[600]!;
+      statusIcon = Icons.cancel_rounded;
+    }
+    
+    return Row(
+      children: [
+        Icon(
+          statusIcon,
+          size: 18,
+          color: statusColor,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: statusColor.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            statusText,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: statusColor,
             ),
           ),
         ),

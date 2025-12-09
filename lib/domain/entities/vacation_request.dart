@@ -7,6 +7,9 @@ class VacationRequest {
   final int cantidadDias;
   final String fechas;
   final String? estado; // 'pendiente', 'aceptada', 'rechazada'
+  final bool? aprobacionRh;
+  final bool? aprobacionLider;
+  final bool? aprobacionPm;
 
   const VacationRequest({
     required this.id,
@@ -17,6 +20,9 @@ class VacationRequest {
     required this.cantidadDias,
     required this.fechas,
     this.estado,
+    this.aprobacionRh,
+    this.aprobacionLider,
+    this.aprobacionPm,
   });
 
   factory VacationRequest.fromJson(Map<String, dynamic> json) {
@@ -29,6 +35,9 @@ class VacationRequest {
       cantidadDias: json['cantidad_dias'] ?? 0,
       fechas: json['fechas']?.toString() ?? '',
       estado: json['estado']?.toString(),
+      aprobacionRh: json['aprobacion_rh'],
+      aprobacionLider: json['aprobacion_lider'],
+      aprobacionPm: json['aprobacion_pm'],
     );
   }
 
@@ -42,6 +51,9 @@ class VacationRequest {
       'cantidad_dias': cantidadDias,
       'fechas': fechas,
       'estado': estado,
+      'aprobacion_rh': aprobacionRh,
+      'aprobacion_lider': aprobacionLider,
+      'aprobacion_pm': aprobacionPm,
     };
   }
 
@@ -54,6 +66,9 @@ class VacationRequest {
     int? cantidadDias,
     String? fechas,
     String? estado,
+    bool? aprobacionRh,
+    bool? aprobacionLider,
+    bool? aprobacionPm,
   }) {
     return VacationRequest(
       id: id ?? this.id,
@@ -64,6 +79,9 @@ class VacationRequest {
       cantidadDias: cantidadDias ?? this.cantidadDias,
       fechas: fechas ?? this.fechas,
       estado: estado ?? this.estado,
+      aprobacionRh: aprobacionRh ?? this.aprobacionRh,
+      aprobacionLider: aprobacionLider ?? this.aprobacionLider,
+      aprobacionPm: aprobacionPm ?? this.aprobacionPm,
     );
   }
 }

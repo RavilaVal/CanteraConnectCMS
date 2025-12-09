@@ -13,7 +13,7 @@ class VacationRequestService {
           .from(_tableName)
           .select()
           .eq('estado', 'pendiente')
-          .order('fecha', ascending: false);
+          .order('id', ascending: false);
 
       return (response as List)
           .map((json) => VacationRequest.fromJson(json))
@@ -98,22 +98,10 @@ class VacationRequestService {
 
   Future<void> acceptVacationRequest(String id) async {
     try {
-      // Primero obtenemos los datos de la solicitud
-      final request = await getVacationRequestById(id);
-      if (request == null) {
-        throw Exception('Solicitud no encontrada');
-      }
-
-      // Actualizamos el estado en la base de datos
-      await updateVacationRequestStatus(id, 'aceptada');
-
-      // Enviamos la confirmación al webhook
+      // Enviamos la confirmación al webhook (el API se encargará de actualizar el estado)
       await _webhookService.sendVacationConfirmation(
+        id: id,
         estado: 'aceptada',
-        nombre: request.nombre,
-        correo: request.correo,
-        cantidadDias: request.cantidadDias,
-        fechas: request.fechas,
       );
     } catch (e) {
       throw Exception('Error al aceptar solicitud de vacaciones: $e');
@@ -122,22 +110,10 @@ class VacationRequestService {
 
   Future<void> rejectVacationRequest(String id) async {
     try {
-      // Primero obtenemos los datos de la solicitud
-      final request = await getVacationRequestById(id);
-      if (request == null) {
-        throw Exception('Solicitud no encontrada');
-      }
-
-      // Actualizamos el estado en la base de datos
-      await updateVacationRequestStatus(id, 'rechazada');
-
-      // Enviamos la confirmación al webhook
+      // Enviamos la confirmación al webhook (el API se encargará de actualizar el estado)
       await _webhookService.sendVacationConfirmation(
+        id: id,
         estado: 'rechazada',
-        nombre: request.nombre,
-        correo: request.correo,
-        cantidadDias: request.cantidadDias,
-        fechas: request.fechas,
       );
     } catch (e) {
       throw Exception('Error al rechazar solicitud de vacaciones: $e');

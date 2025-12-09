@@ -17,19 +17,14 @@ class WebhookService {
 
   /// Envía los datos de confirmación de solicitud de vacaciones al webhook
   Future<void> sendVacationConfirmation({
+    required String id,
     required String estado,
-    required String nombre,
-    required String correo,
-    required int cantidadDias,
-    required String fechas,
   }) async {
     try {
       final data = {
+        'id': id,
         'estado': estado,
-        'nombre': nombre,
-        'correo': correo,
-        'cantidadDias': cantidadDias,
-        'fechas': fechas,
+        'origen': 'CMS',
       };
 
       final response = await _dio.post(
