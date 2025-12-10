@@ -1117,7 +1117,12 @@ class VacationRequestCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   _buildApprovalRow('Líder', request.aprobacionLider),
                   const SizedBox(height: 8),
-                  _buildApprovalRow('Project Manager', request.aprobacionPm),
+                  _buildApprovalRow(
+                    request.departamento == 'Administración de proyectos' 
+                        ? 'Gerente de Operaciones' 
+                        : 'Project Manager',
+                    request.aprobacionPm,
+                  ),
                 ],
               ),
             ),
