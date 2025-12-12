@@ -77,6 +77,12 @@ class SidebarWidget extends StatelessWidget {
                   route: '/vacation-requests',
                 ),
                 _buildNavItem(
+                  context,
+                  'Gestión Interna',
+                  Icons.apartment_rounded,
+                  route: '/internal-management',
+                ),
+                _buildNavItem(
                   context, 
                   'Gestión de Administradores', 
                   Icons.admin_panel_settings_rounded,
