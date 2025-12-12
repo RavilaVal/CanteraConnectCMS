@@ -96,24 +96,26 @@ class VacationRequestService {
     }
   }
 
-  Future<void> acceptVacationRequest(String id) async {
+  Future<void> acceptVacationRequest(String id, {String motivoRechazo = ''}) async {
     try {
       // Enviamos la confirmación al webhook (el API se encargará de actualizar el estado)
       await _webhookService.sendVacationConfirmation(
         id: id,
         estado: 'aceptada',
+        motivoRechazo: motivoRechazo,
       );
     } catch (e) {
       throw Exception('Error al aceptar solicitud de vacaciones: $e');
     }
   }
 
-  Future<void> rejectVacationRequest(String id) async {
+  Future<void> rejectVacationRequest(String id, {String motivoRechazo = ''}) async {
     try {
       // Enviamos la confirmación al webhook (el API se encargará de actualizar el estado)
       await _webhookService.sendVacationConfirmation(
         id: id,
         estado: 'rechazada',
+        motivoRechazo: motivoRechazo,
       );
     } catch (e) {
       throw Exception('Error al rechazar solicitud de vacaciones: $e');

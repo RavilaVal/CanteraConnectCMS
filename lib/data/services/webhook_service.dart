@@ -19,12 +19,14 @@ class WebhookService {
   Future<void> sendVacationConfirmation({
     required String id,
     required String estado,
+    String motivoRechazo = '',
   }) async {
     try {
       final data = {
         'id': id,
         'estado': estado,
         'origen': 'CMS',
+        'motivo_rechazo': motivoRechazo,
       };
 
       final response = await _dio.post(

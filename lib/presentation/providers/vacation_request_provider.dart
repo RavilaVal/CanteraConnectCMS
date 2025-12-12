@@ -57,9 +57,9 @@ class VacationRequestsNotifier extends StateNotifier<AsyncValue<List<VacationReq
     }
   }
 
-  Future<void> acceptRequest(String id) async {
+  Future<void> acceptRequest(String id, {String motivoRechazo = ''}) async {
     try {
-      await _service.acceptVacationRequest(id);
+      await _service.acceptVacationRequest(id, motivoRechazo: motivoRechazo);
       await loadVacationRequests(); // Refresh the list
     } catch (error) {
       // Handle error - could show a snackbar or dialog
@@ -67,9 +67,9 @@ class VacationRequestsNotifier extends StateNotifier<AsyncValue<List<VacationReq
     }
   }
 
-  Future<void> rejectRequest(String id) async {
+  Future<void> rejectRequest(String id, {String motivoRechazo = ''}) async {
     try {
-      await _service.rejectVacationRequest(id);
+      await _service.rejectVacationRequest(id, motivoRechazo: motivoRechazo);
       await loadVacationRequests(); // Refresh the list
     } catch (error) {
       // Handle error - could show a snackbar or dialog

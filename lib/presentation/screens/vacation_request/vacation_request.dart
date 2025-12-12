@@ -600,7 +600,7 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
                       try {
                         await ref
                             .read(vacationRequestsNotifierProvider.notifier)
-                            .acceptRequest(request.id);
+                            .acceptRequest(request.id, motivoRechazo: '');
                         if (context.mounted) {
                           _showSuccessSnackBar(
                             context,
@@ -619,15 +619,14 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
                   );
                 },
                 onReject: () async {
-                  await _showConfirmationDialog(
+                  await _showRejectDialog(
                     context,
-                    'Rechazar Solicitud',
-                    '¿Estás seguro de que deseas rechazar la solicitud de vacaciones de ${request.nombre}?',
-                    () async {
+                    request.nombre,
+                    (String motivo) async {
                       try {
                         await ref
                             .read(vacationRequestsNotifierProvider.notifier)
-                            .rejectRequest(request.id);
+                            .rejectRequest(request.id, motivoRechazo: motivo);
                         if (context.mounted) {
                           _showSuccessSnackBar(
                             context,
@@ -927,6 +926,102 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
                 foregroundColor: Colors.white,
               ),
               child: const Text('Confirmar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _showRejectDialog(
+    BuildContext context,
+    String nombreSolicitante,
+    Function(String) onConfirm,
+  ) async {
+    final TextEditingController motivoController = TextEditingController();
+    final ValueNotifier<bool> isButtonEnabled = ValueNotifier<bool>(false);
+
+    motivoController.addListener(() {
+      isButtonEnabled.value = motivoController.text.trim().isNotEmpty;
+    });
+
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: const Text(
+            'Rechazar Solicitud',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '¿Estás seguro de que deseas rechazar la solicitud de vacaciones de $nombreSolicitante?',
+                style: const TextStyle(fontSize: 14),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Motivo del rechazo:',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey[800],
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: motivoController,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  hintText: 'Escribe el motivo del rechazo...',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  filled: true,
+                  fillColor: Colors.grey[50],
+                ),
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () {
+                motivoController.dispose();
+                isButtonEnabled.dispose();
+                Navigator.of(dialogContext).pop();
+              },
+              child: const Text('Cancelar'),
+            ),
+            ValueListenableBuilder<bool>(
+              valueListenable: isButtonEnabled,
+              builder: (context, isEnabled, child) {
+                return ElevatedButton(
+                  onPressed: isEnabled
+                      ? () {
+                          final motivo = motivoController.text.trim();
+                          motivoController.dispose();
+                          isButtonEnabled.dispose();
+                          Navigator.of(dialogContext).pop();
+                          onConfirm(motivo);
+                        }
+                      : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: Colors.grey[300],
+                    disabledForegroundColor: Colors.grey[600],
+                  ),
+                  child: const Text('Enviar'),
+                );
+              },
             ),
           ],
         );
