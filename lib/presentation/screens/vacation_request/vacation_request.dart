@@ -19,6 +19,12 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
   DateTime? _selectedDay;
   CalendarFormat _calendarFormat = CalendarFormat.month;
   String _calendarFilter = 'all'; // 'all', 'accepted', 'rejected', 'pending'
+  
+  // Variables para búsqueda y filtros
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _selectedDepartmentFilter = 'Todos';
+  String _selectedMonthFilter = 'Todos';
 
   @override
   void initState() {
@@ -30,6 +36,7 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
   @override
   void dispose() {
     _tabController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -481,6 +488,67 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
     );
   }
 
+  // Método para filtrar solicitudes
+  List<VacationRequest> _filterRequests(List<VacationRequest> requests) {
+    return requests.where((request) {
+      // Filtro por búsqueda (nombre)
+      final matchesSearch = _searchQuery.isEmpty ||
+          request.nombre.toLowerCase().contains(_searchQuery.toLowerCase());
+      
+      // Filtro por departamento
+      final matchesDepartment = _selectedDepartmentFilter == 'Todos' ||
+          request.departamento == _selectedDepartmentFilter;
+      
+      // Filtro por mes
+      bool matchesMonth = true;
+      if (_selectedMonthFilter != 'Todos') {
+        // Formato de fecha: "DD de mes de YYYY" (ej: "11 de diciembre de 2025")
+        final fechaLower = request.fecha.toLowerCase();
+        final mesSeleccionadoLower = _selectedMonthFilter.toLowerCase();
+        
+        // Verificar si la fecha contiene el nombre del mes seleccionado
+        matchesMonth = fechaLower.contains(mesSeleccionadoLower);
+      }
+      
+      return matchesSearch && matchesDepartment && matchesMonth;
+    }).toList();
+  }
+  
+  // Método para obtener el nombre del mes
+  String _getMonthName(int month) {
+    const months = [
+      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+    ];
+    return months[month - 1];
+  }
+  
+  // Método para obtener departamentos únicos
+  List<String> _getUniqueDepartments(List<VacationRequest> requests) {
+    final departments = requests.map((r) => r.departamento).toSet().toList();
+    departments.sort();
+    return ['Todos', ...departments];
+  }
+  
+  // Método para obtener todos los meses del año
+  List<String> _getAllMonths() {
+    return [
+      'Todos',
+      'Enero',
+      'Febrero',
+      'Marzo',
+      'Abril',
+      'Mayo',
+      'Junio',
+      'Julio',
+      'Agosto',
+      'Septiembre',
+      'Octubre',
+      'Noviembre',
+      'Diciembre',
+    ];
+  }
+
   // Widget para la pestaña de solicitudes pendientes
   Widget _buildPendingRequestsTab(AsyncValue<List<VacationRequest>> vacationRequestsAsync) {
     return vacationRequestsAsync.when(
@@ -579,76 +647,636 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
             ),
           );
         }
+        
+        // Aplicar filtros
+        final filteredRequests = _filterRequests(requests);
 
-        return RefreshIndicator(
-          onRefresh: () async {
-            ref.read(vacationRequestsNotifierProvider.notifier).refresh();
-          },
-          child: ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: requests.length,
-            itemBuilder: (context, index) {
-              final request = requests[index];
-              return VacationRequestCard(
-                request: request,
-                onAccept: () async {
-                  await _showConfirmationDialog(
-                    context,
-                    'Aceptar Solicitud',
-                    '¿Estás seguro de que deseas aceptar la solicitud de vacaciones de ${request.nombre}?',
-                    () async {
-                      try {
-                        await ref
-                            .read(vacationRequestsNotifierProvider.notifier)
-                            .acceptRequest(request.id, motivoRechazo: '');
-                        if (context.mounted) {
-                          _showSuccessSnackBar(
-                            context,
-                            'Solicitud aceptada exitosamente',
-                          );
-                        }
-                      } catch (e) {
-                        if (context.mounted) {
-                          _showErrorSnackBar(
-                            context,
-                            'Error al aceptar la solicitud',
-                          );
-                        }
-                      }
-                    },
-                  );
-                },
-                onReject: () async {
-                  await _showRejectDialog(
-                    context,
-                    request.nombre,
-                    (String motivo) async {
-                      try {
-                        await ref
-                            .read(vacationRequestsNotifierProvider.notifier)
-                            .rejectRequest(request.id, motivoRechazo: motivo);
-                        if (context.mounted) {
-                          _showSuccessSnackBar(
-                            context,
-                            'Solicitud rechazada exitosamente',
-                          );
-                        }
-                      } catch (e) {
-                        if (context.mounted) {
-                          _showErrorSnackBar(
-                            context,
-                            'Error al rechazar la solicitud',
-                          );
-                        }
-                      }
-                    },
-                  );
-                },
-              );
-            },
-          ),
+        return Column(
+          children: [
+            // Barra de búsqueda y filtros
+            Container(
+              padding: const EdgeInsets.all(16),
+              color: Colors.white,
+              child: Column(
+                children: [
+                  // Campo de búsqueda
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _searchController,
+                          decoration: InputDecoration(
+                            hintText: 'Buscar por nombre...',
+                            prefixIcon: const Icon(Icons.search_rounded),
+                            suffixIcon: _searchQuery.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.clear_rounded),
+                                    onPressed: () {
+                                      setState(() {
+                                        _searchController.clear();
+                                        _searchQuery = '';
+                                      });
+                                    },
+                                  )
+                                : null,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                          ),
+                          onChanged: (value) {
+                            setState(() {
+                              _searchQuery = value;
+                            });
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  // Filtros
+                  Row(
+                    children: [
+                      const Text(
+                        'Filtros:',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      // Filtro de departamento
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: _selectedDepartmentFilter,
+                          decoration: InputDecoration(
+                            labelText: 'Departamento',
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                          ),
+                          items: _getUniqueDepartments(requests)
+                              .map((dept) => DropdownMenuItem(
+                                    value: dept,
+                                    child: Text(
+                                      dept,
+                                      style: const TextStyle(fontSize: 14),
+                                    ),
+                                  ))
+                              .toList(),
+                          onChanged: (value) {
+                            setState(() {
+                              _selectedDepartmentFilter = value ?? 'Todos';
+                            });
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      // Filtro de mes
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: _selectedMonthFilter,
+                          decoration: InputDecoration(
+                            labelText: 'Mes',
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                          ),
+                          items: _getAllMonths()
+                              .map((month) => DropdownMenuItem(
+                                    value: month,
+                                    child: Text(
+                                      month,
+                                      style: const TextStyle(fontSize: 14),
+                                    ),
+                                  ))
+                              .toList(),
+                          onChanged: (value) {
+                            setState(() {
+                              _selectedMonthFilter = value ?? 'Todos';
+                            });
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            // Lista de solicitudes
+            Expanded(
+              child: filteredRequests.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.search_off_rounded,
+                            size: 64,
+                            color: Colors.grey[400],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No se encontraron solicitudes',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Intenta ajustar los filtros de búsqueda',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Colors.grey[500],
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: () async {
+                        ref.read(vacationRequestsNotifierProvider.notifier).refresh();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Card(
+                          elevation: 2,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Row(
+                                  children: [
+                                    Text(
+                                      'Solicitudes Pendientes',
+                                      style: Theme.of(context).textTheme.titleLarge!.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.amber[100],
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Text(
+                                        '${filteredRequests.length} de ${requests.length}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.amber[900],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Divider(height: 1),
+                              Expanded(
+                                child: ListView.separated(
+                                  itemCount: filteredRequests.length,
+                                  separatorBuilder: (context, index) => const Divider(height: 1),
+                                  itemBuilder: (context, index) {
+                                    final request = filteredRequests[index];
+                                    return _buildCompactRequestItem(context, request);
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+          ],
         );
       },
+    );
+  }
+
+  // Widget compacto para cada solicitud en la lista
+  Widget _buildCompactRequestItem(BuildContext context, VacationRequest request) {
+    return InkWell(
+      onTap: () {
+        _showRequestDetailDialog(context, request);
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: Theme.of(context).primaryColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(
+                Icons.person_rounded,
+                color: Theme.of(context).primaryColor,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    request.nombre,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.business_rounded,
+                        size: 14,
+                        color: Colors.grey[600],
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          request.departamento,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.grey[600],
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.amber[100],
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.access_time_rounded,
+                        size: 12,
+                        color: Colors.amber[900],
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${request.cantidadDias} día${request.cantidadDias != 1 ? 's' : ''}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.amber[900],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  request.fecha,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey[600],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: Colors.grey[400],
+              size: 24,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Diálogo con los detalles completos de la solicitud
+  void _showRequestDetailDialog(BuildContext context, VacationRequest request) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Container(
+          width: 600,
+          constraints: const BoxConstraints(maxHeight: 700),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).primaryColor.withOpacity(0.1),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(16),
+                    topRight: Radius.circular(16),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).primaryColor.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        Icons.person_rounded,
+                        color: Theme.of(context).primaryColor,
+                        size: 28,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            request.nombre,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            request.correo,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Colors.grey[700],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Información de la Solicitud',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.grey[800],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.grey[50],
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Column(
+                          children: [
+                            _buildDetailRow(
+                              Icons.business_rounded,
+                              'Departamento',
+                              request.departamento,
+                            ),
+                            const SizedBox(height: 12),
+                            _buildDetailRow(
+                              Icons.calendar_today_rounded,
+                              'Fecha de solicitud',
+                              request.fecha,
+                            ),
+                            const SizedBox(height: 12),
+                            _buildDetailRow(
+                              Icons.access_time_rounded,
+                              'Cantidad de días',
+                              '${request.cantidadDias} días',
+                            ),
+                            const SizedBox(height: 12),
+                            _buildDetailRow(
+                              Icons.date_range_rounded,
+                              'Fechas solicitadas',
+                              request.fechas,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Estado de Aprobaciones',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.grey[800],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.blue[50],
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: Colors.blue.withOpacity(0.3),
+                            width: 1,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            _buildApprovalRow('Recursos Humanos', request.aprobacionRh),
+                            const SizedBox(height: 10),
+                            _buildApprovalRow('Líder', request.aprobacionLider),
+                            const SizedBox(height: 10),
+                            _buildApprovalRow(
+                              request.departamento == 'Administración de proyectos'
+                                  ? 'Gerente de Operaciones'
+                                  : 'Project Manager',
+                              request.aprobacionPm,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.of(dialogContext).pop();
+                          _showRejectDialog(
+                            context,
+                            request.nombre,
+                            (String motivo) async {
+                              try {
+                                await ref
+                                    .read(vacationRequestsNotifierProvider.notifier)
+                                    .rejectRequest(request.id, motivoRechazo: motivo);
+                                if (context.mounted) {
+                                  _showSuccessSnackBar(
+                                    context,
+                                    'Solicitud rechazada exitosamente',
+                                  );
+                                }
+                              } catch (e) {
+                                if (context.mounted) {
+                                  _showErrorSnackBar(
+                                    context,
+                                    'Error al rechazar la solicitud',
+                                  );
+                                }
+                              }
+                            },
+                          );
+                        },
+                        icon: const Icon(Icons.close_rounded),
+                        label: const Text('Rechazar'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.red,
+                          side: const BorderSide(color: Colors.red),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.of(dialogContext).pop();
+                          _showConfirmationDialog(
+                            context,
+                            'Aceptar Solicitud',
+                            '¿Estás seguro de que deseas aceptar la solicitud de vacaciones de ${request.nombre}?',
+                            () async {
+                              try {
+                                await ref
+                                    .read(vacationRequestsNotifierProvider.notifier)
+                                    .acceptRequest(request.id, motivoRechazo: '');
+                                if (context.mounted) {
+                                  _showSuccessSnackBar(
+                                    context,
+                                    'Solicitud aceptada exitosamente',
+                                  );
+                                }
+                              } catch (e) {
+                                if (context.mounted) {
+                                  _showErrorSnackBar(
+                                    context,
+                                    'Error al aceptar la solicitud',
+                                  );
+                                }
+                              }
+                            },
+                          );
+                        },
+                        icon: const Icon(Icons.check_rounded),
+                        label: const Text('Aceptar'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDetailRow(IconData icon, String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          icon,
+          size: 18,
+          color: Colors.grey[600],
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.grey[600],
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -1072,234 +1700,8 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
       ),
     );
   }
-}
-
-class VacationRequestCard extends StatelessWidget {
-  final VacationRequest request;
-  final VoidCallback onAccept;
-  final VoidCallback onReject;
-
-  const VacationRequestCard({
-    super.key,
-    required this.request,
-    required this.onAccept,
-    required this.onReject,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      elevation: 2,
-      shadowColor: Colors.grey.withOpacity(0.1),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).primaryColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    Icons.person_rounded,
-                    color: Theme.of(context).primaryColor,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        request.nombre,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        request.correo,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey[600],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.grey[50],
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Column(
-                children: [
-                  _buildInfoRow(
-                    Icons.business_rounded,
-                    'Departamento',
-                    request.departamento,
-                  ),
-                  const SizedBox(height: 12),
-                  _buildInfoRow(
-                    Icons.calendar_today_rounded,
-                    'Fecha de solicitud',
-                    request.fecha,
-                  ),
-                  const SizedBox(height: 12),
-                  _buildInfoRow(
-                    Icons.access_time_rounded,
-                    'Cantidad de días',
-                    '${request.cantidadDias} días',
-                  ),
-                  const SizedBox(height: 12),
-                  _buildInfoRow(
-                    Icons.date_range_rounded,
-                    'Fechas solicitadas',
-                    request.fechas,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            // Sección de aprobaciones
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.blue[50],
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: Colors.blue.withOpacity(0.3),
-                  width: 1,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.verified_user_rounded,
-                        size: 18,
-                        color: Colors.blue[700],
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Estado de Aprobaciones',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.blue[700],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _buildApprovalRow('Recursos Humanos', request.aprobacionRh),
-                  const SizedBox(height: 8),
-                  _buildApprovalRow('Líder', request.aprobacionLider),
-                  const SizedBox(height: 8),
-                  _buildApprovalRow(
-                    request.departamento == 'Administración de proyectos' 
-                        ? 'Gerente de Operaciones' 
-                        : 'Project Manager',
-                    request.aprobacionPm,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: onReject,
-                    icon: const Icon(Icons.close_rounded),
-                    label: const Text('Rechazar'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.red,
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: Colors.grey[300],
-                      disabledForegroundColor: Colors.grey[600],
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: onAccept,
-                    icon: const Icon(Icons.check_rounded),
-                    label: const Text('Aceptar'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green,
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: Colors.grey[300],
-                      disabledForegroundColor: Colors.grey[600],
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInfoRow(IconData icon, String label, String value) {
-    return Row(
-      children: [
-        Icon(
-          icon,
-          size: 16,
-          color: Colors.grey[600],
-        ),
-        const SizedBox(width: 8),
-        Text(
-          '$label:',
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            color: Colors.grey[700],
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 
   Widget _buildApprovalRow(String label, bool? approvalStatus) {
-    // Determinar el estado: null = Pendiente, true = Aprobado, false = Rechazado
     final String statusText;
     final Color statusColor;
     final IconData statusIcon;
