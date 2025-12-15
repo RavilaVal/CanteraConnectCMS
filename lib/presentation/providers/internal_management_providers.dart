@@ -2,10 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/services/collaborator_service.dart';
 import '../../data/services/department_service.dart';
 import '../../data/services/project_service.dart';
+import '../../data/services/dia_inhabil_service.dart';
 import '../../domain/entities/collaborator.dart';
 import '../../domain/entities/department.dart';
 import '../../domain/entities/project.dart';
 import '../../domain/entities/project_member.dart';
+import '../../domain/entities/dia_inhabil.dart';
 
 final collaboratorServiceProvider = Provider<CollaboratorService>((ref) {
   return CollaboratorService();
@@ -103,4 +105,28 @@ final updateProjectMemberProvider = Provider<Future<void> Function(ProjectMember
 final deleteProjectMemberProvider = Provider<Future<void> Function(int id)>((ref) {
   final service = ref.read(projectServiceProvider);
   return (id) => service.deleteProjectMember(id: id);
+});
+
+final diaInhabilServiceProvider = Provider<DiaInhabilService>((ref) {
+  return DiaInhabilService();
+});
+
+final diasInhabilesProvider = FutureProvider<List<DiaInhabil>>((ref) async {
+  final service = ref.read(diaInhabilServiceProvider);
+  return service.getDiasInhabiles();
+});
+
+final createDiaInhabilProvider = Provider<Future<void> Function(DiaInhabil diaInhabil)>((ref) {
+  final service = ref.read(diaInhabilServiceProvider);
+  return (diaInhabil) => service.createDiaInhabil(diaInhabil: diaInhabil);
+});
+
+final updateDiaInhabilProvider = Provider<Future<void> Function(DiaInhabil diaInhabil)>((ref) {
+  final service = ref.read(diaInhabilServiceProvider);
+  return (diaInhabil) => service.updateDiaInhabil(diaInhabil: diaInhabil);
+});
+
+final deleteDiaInhabilProvider = Provider<Future<void> Function(int id)>((ref) {
+  final service = ref.read(diaInhabilServiceProvider);
+  return (id) => service.deleteDiaInhabil(id: id);
 });

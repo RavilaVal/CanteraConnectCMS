@@ -6,6 +6,7 @@ import '../../../domain/entities/department.dart';
 import '../../../domain/entities/project.dart';
 import '../../../domain/entities/project_member.dart';
 import '../../widgets/sidebar_widget.dart';
+import 'dia_inhabil_dialogs.dart';
 
 class InternalManagementScreen extends ConsumerWidget {
   const InternalManagementScreen({super.key});
@@ -103,7 +104,7 @@ class InternalManagementScreen extends ConsumerWidget {
                           const _CollaboratorsTab(),
                           const _DepartmentsTab(),
                           const _ProjectsTab(),
-                          _PlaceholderTab(title: 'Días inhábiles'),
+                          const _DiasInhabilesTab(),
                         ],
                       ),
                     ),
@@ -1816,20 +1817,135 @@ Future<void> _showDeleteProjectMemberDialog({
   );
 }
 
-class _PlaceholderTab extends StatelessWidget {
-  final String title;
-
-  const _PlaceholderTab({required this.title});
+class _DiasInhabilesTab extends ConsumerWidget {
+  const _DiasInhabilesTab();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final diasInhabilesAsync = ref.watch(diasInhabilesProvider);
 
-    return Center(
-      child: Text(
-        title,
-        style: theme.textTheme.headlineSmall,
-      ),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Row(
+            children: [
+              Text(
+                'Días Inhábiles',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              OutlinedButton.icon(
+                onPressed: () => ref.invalidate(diasInhabilesProvider),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Refrescar'),
+              ),
+              const SizedBox(width: 12),
+              ElevatedButton.icon(
+                onPressed: () => showUpsertDiaInhabilDialog(
+                  context: context,
+                  ref: ref,
+                ),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Nuevo'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: diasInhabilesAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, _) => Center(
+              child: Text(
+                'Error al cargar días inhábiles: $error',
+                style: theme.textTheme.bodyMedium?.copyWith(color: Colors.red),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            data: (diasInhabiles) {
+              if (diasInhabiles.isEmpty) {
+                return Center(
+                  child: Text(
+                    'No hay días inhábiles registrados',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                );
+              }
+
+              return ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                itemCount: diasInhabiles.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final diaInhabil = diasInhabiles[index];
+                  return Card(
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                      leading: CircleAvatar(
+                        backgroundColor: Colors.red.shade100,
+                        radius: 24,
+                        child: Icon(
+                          Icons.event_busy,
+                          color: Colors.red.shade700,
+                          size: 28,
+                        ),
+                      ),
+                      title: Text(
+                        diaInhabil.nombre,
+                        style: const TextStyle(
+                          fontFamily: 'Roboto',
+                          fontWeight: FontWeight.w600,
+                          fontSize: 16,
+                        ),
+                      ),
+                      subtitle: Text(
+                        _formatDateLabel(diaInhabil.fecha),
+                        style: const TextStyle(
+                          fontFamily: 'Roboto',
+                          fontSize: 14,
+                        ),
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Editar',
+                            icon: const Icon(Icons.edit_outlined),
+                            onPressed: () => showUpsertDiaInhabilDialog(
+                              context: context,
+                              ref: ref,
+                              diaInhabil: diaInhabil,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Eliminar',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () => showDeleteDiaInhabilDialog(
+                              context: context,
+                              ref: ref,
+                              diaInhabil: diaInhabil,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
