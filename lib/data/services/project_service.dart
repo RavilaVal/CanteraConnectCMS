@@ -76,7 +76,7 @@ class ProjectService {
 
   Future<void> createProject({required Project project}) async {
     try {
-      await _supabase.from('proyectos').insert(project.toJson());
+      await _supabase.from('proyectos').insert(project.toJson(includeId: false));
     } catch (e) {
       throw Exception('Error al crear proyecto: $e');
     }

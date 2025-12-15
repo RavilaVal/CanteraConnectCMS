@@ -31,13 +31,18 @@ class Project {
     );
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
+  Map<String, dynamic> toJson({bool includeId = true}) {
+    final json = {
       'nombre': nombre,
       'cliente': cliente,
       'pm_id': pmId,
     };
+    
+    if (includeId) {
+      json['id'] = id;
+    }
+    
+    return json;
   }
 
   Project copyWith({

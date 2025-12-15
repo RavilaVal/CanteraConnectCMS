@@ -1057,11 +1057,38 @@ Future<void> _showUpsertDepartmentDialog({
   nombreController.dispose();
 }
 
-class _ProjectsTab extends ConsumerWidget {
+class _ProjectsTab extends ConsumerStatefulWidget {
   const _ProjectsTab();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ProjectsTab> createState() => _ProjectsTabState();
+}
+
+class _ProjectsTabState extends ConsumerState<_ProjectsTab> {
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<Project> _filterProjects(List<Project> projects) {
+    if (_searchQuery.isEmpty) {
+      return projects;
+    }
+    
+    final query = _searchQuery.toLowerCase();
+    return projects.where((project) {
+      final nombre = project.nombre.toLowerCase();
+      final cliente = project.cliente.toLowerCase();
+      return nombre.contains(query) || cliente.contains(query);
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final projectsAsync = ref.watch(projectsProvider);
 
@@ -1095,6 +1122,36 @@ class _ProjectsTab extends ConsumerWidget {
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: TextField(
+            controller: _searchController,
+            decoration: InputDecoration(
+              hintText: 'Buscar por nombre de proyecto o cliente...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {
+                          _searchQuery = '';
+                        });
+                      },
+                    )
+                  : null,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            ),
+            onChanged: (value) {
+              setState(() {
+                _searchQuery = value;
+              });
+            },
+          ),
+        ),
         Expanded(
           child: projectsAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
@@ -1106,10 +1163,12 @@ class _ProjectsTab extends ConsumerWidget {
               ),
             ),
             data: (projects) {
-              if (projects.isEmpty) {
+              final filteredProjects = _filterProjects(projects);
+              
+              if (filteredProjects.isEmpty) {
                 return Center(
                   child: Text(
-                    'No hay proyectos',
+                    _searchQuery.isEmpty ? 'No hay proyectos' : 'No se encontraron proyectos',
                     style: theme.textTheme.titleMedium,
                   ),
                 );
@@ -1117,10 +1176,10 @@ class _ProjectsTab extends ConsumerWidget {
 
               return ListView.separated(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                itemCount: projects.length,
+                itemCount: filteredProjects.length,
                 separatorBuilder: (_, __) => const SizedBox(height: 12),
                 itemBuilder: (context, index) {
-                  final project = projects[index];
+                  final project = filteredProjects[index];
                   return Card(
                     elevation: 2,
                     shape: RoundedRectangleBorder(
