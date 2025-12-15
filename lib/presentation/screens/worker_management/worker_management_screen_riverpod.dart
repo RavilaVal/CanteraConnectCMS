@@ -307,7 +307,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                 // Crear la lista de opciones con 'Todos' al inicio
                 final List<String> departmentOptions = ['Todos'];
                 for (var dept in departments) {
-                  departmentOptions.add(dept.name);
+                  departmentOptions.add(dept.nombre);
                 }
                 
                 // Asegurar que el valor seleccionado existe en la lista
@@ -337,7 +337,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                         } else {
                           // Buscar el ID del departamento seleccionado
                           final selectedDept = departments.firstWhere(
-                            (dept) => dept.name == newValue,
+                            (dept) => dept.nombre == newValue,
                           );
                           _selectedDepartmentFilterId = selectedDept.id;
                         }
@@ -638,7 +638,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                           items: departments.map((department) {
                             return DropdownMenuItem<int>(
                               value: department.id,
-                              child: Text(department.name),
+                              child: Text(department.nombre),
                             );
                           }).toList(),
                           onChanged: (value) {
@@ -947,7 +947,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                               items: departments.map((department) {
                                 return DropdownMenuItem<int>(
                                   value: department.id,
-                                  child: Text(department.name),
+                                  child: Text(department.nombre),
                                 );
                               }).toList(),
                               onChanged: (value) {

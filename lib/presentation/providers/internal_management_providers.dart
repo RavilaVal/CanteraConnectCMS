@@ -1,6 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/services/collaborator_service.dart';
+import '../../data/services/department_service.dart';
+import '../../data/services/project_service.dart';
 import '../../domain/entities/collaborator.dart';
+import '../../domain/entities/department.dart';
+import '../../domain/entities/project.dart';
+import '../../domain/entities/project_member.dart';
 
 final collaboratorServiceProvider = Provider<CollaboratorService>((ref) {
   return CollaboratorService();
@@ -17,6 +22,11 @@ final collaboratorDepartmentsProvider = FutureProvider<List<MapEntry<int, String
   return service.getDepartmentsList();
 });
 
+final collaboratorsListProvider = FutureProvider<List<MapEntry<int, String>>>((ref) async {
+  final service = ref.read(collaboratorServiceProvider);
+  return service.getCollaboratorsList();
+});
+
 final createCollaboratorProvider = Provider<Future<void> Function(Collaborator collaborator)>((ref) {
   final service = ref.read(collaboratorServiceProvider);
   return (collaborator) => service.createCollaborator(collaborator: collaborator);
@@ -30,4 +40,67 @@ final updateCollaboratorProvider = Provider<Future<void> Function(Collaborator c
 final deleteCollaboratorProvider = Provider<Future<void> Function(int id)>((ref) {
   final service = ref.read(collaboratorServiceProvider);
   return (id) => service.deleteCollaborator(id: id);
+});
+
+final departmentServiceProvider = Provider<DepartmentService>((ref) {
+  return DepartmentService();
+});
+
+final departmentsProvider = FutureProvider<List<Department>>((ref) async {
+  final service = ref.read(departmentServiceProvider);
+  return service.getDepartments();
+});
+
+final createDepartmentProvider = Provider<Future<void> Function(Department department)>((ref) {
+  final service = ref.read(departmentServiceProvider);
+  return (department) => service.createDepartment(department: department);
+});
+
+final updateDepartmentProvider = Provider<Future<void> Function(Department department)>((ref) {
+  final service = ref.read(departmentServiceProvider);
+  return (department) => service.updateDepartment(department: department);
+});
+
+final deleteDepartmentProvider = Provider<Future<void> Function(int id)>((ref) {
+  final service = ref.read(departmentServiceProvider);
+  return (id) => service.deleteDepartment(id: id);
+});
+
+final projectServiceProvider = Provider<ProjectService>((ref) {
+  return ProjectService();
+});
+
+final projectsProvider = FutureProvider<List<Project>>((ref) async {
+  final service = ref.read(projectServiceProvider);
+  return service.getProjects();
+});
+
+final createProjectProvider = Provider<Future<void> Function(Project project)>((ref) {
+  final service = ref.read(projectServiceProvider);
+  return (project) => service.createProject(project: project);
+});
+
+final updateProjectProvider = Provider<Future<void> Function(Project project)>((ref) {
+  final service = ref.read(projectServiceProvider);
+  return (project) => service.updateProject(project: project);
+});
+
+final deleteProjectProvider = Provider<Future<void> Function(int id)>((ref) {
+  final service = ref.read(projectServiceProvider);
+  return (id) => service.deleteProject(id: id);
+});
+
+final addProjectMemberProvider = Provider<Future<void> Function(ProjectMember member)>((ref) {
+  final service = ref.read(projectServiceProvider);
+  return (member) => service.addProjectMember(member: member);
+});
+
+final updateProjectMemberProvider = Provider<Future<void> Function(ProjectMember member)>((ref) {
+  final service = ref.read(projectServiceProvider);
+  return (member) => service.updateProjectMember(member: member);
+});
+
+final deleteProjectMemberProvider = Provider<Future<void> Function(int id)>((ref) {
+  final service = ref.read(projectServiceProvider);
+  return (id) => service.deleteProjectMember(id: id);
 });

@@ -143,7 +143,9 @@ class WorkerRepository {
       
       final departments = data.map((item) => Department(
         id: item['id'] as int,
-        name: item['name'] as String,
+        nombre: item['name'] as String,
+        liderId: null,
+        liderNombre: '',
       )).toList();
       
       developer.log('Successfully loaded ${departments.length} departments', name: 'WorkerRepository');

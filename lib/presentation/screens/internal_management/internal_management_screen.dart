@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/internal_management_providers.dart';
 import '../../../domain/entities/collaborator.dart';
+import '../../../domain/entities/department.dart';
+import '../../../domain/entities/project.dart';
+import '../../../domain/entities/project_member.dart';
 import '../../widgets/sidebar_widget.dart';
 
 class InternalManagementScreen extends ConsumerWidget {
@@ -98,8 +101,8 @@ class InternalManagementScreen extends ConsumerWidget {
                       child: TabBarView(
                         children: [
                           const _CollaboratorsTab(),
-                          _PlaceholderTab(title: 'Departamentos'),
-                          _PlaceholderTab(title: 'Proyectos'),
+                          const _DepartmentsTab(),
+                          const _ProjectsTab(),
                           _PlaceholderTab(title: 'Días inhábiles'),
                         ],
                       ),
@@ -409,6 +412,7 @@ Future<void> _showDeleteCollaboratorDialog({
             try {
               await deleteCollaborator(collaborator.id);
               ref.invalidate(collaboratorsProvider(refreshParams));
+              ref.invalidate(collaboratorsListProvider);
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Colaborador eliminado')),
@@ -668,6 +672,7 @@ Future<void> _showUpsertCollaboratorDialog({
                       await createCollaborator(model);
                     }
                     ref.invalidate(collaboratorsProvider(refreshParams));
+                    ref.invalidate(collaboratorsListProvider);
                     if (dialogContext.mounted) {
                       Navigator.of(dialogContext).pop();
                     }
@@ -751,6 +756,1005 @@ class _FieldRow extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DepartmentsTab extends ConsumerWidget {
+  const _DepartmentsTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final departmentsAsync = ref.watch(departmentsProvider);
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Row(
+            children: [
+              Text(
+                'Departamentos',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              OutlinedButton.icon(
+                onPressed: () => ref.invalidate(departmentsProvider),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Refrescar'),
+              ),
+              const SizedBox(width: 12),
+              ElevatedButton.icon(
+                onPressed: () => _showUpsertDepartmentDialog(
+                  context: context,
+                  ref: ref,
+                ),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Nuevo'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: departmentsAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, _) => Center(
+              child: Text(
+                'Error al cargar departamentos: $error',
+                style: theme.textTheme.bodyMedium?.copyWith(color: Colors.red),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            data: (departments) {
+              if (departments.isEmpty) {
+                return Center(
+                  child: Text(
+                    'No hay departamentos',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                );
+              }
+
+              return ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                itemCount: departments.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final dept = departments[index];
+                  return Card(
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                      title: Text(
+                        dept.nombre,
+                        style: const TextStyle(
+                          fontFamily: 'Roboto',
+                          fontWeight: FontWeight.w600,
+                          fontSize: 16,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Líder: ${dept.liderNombre}',
+                        style: const TextStyle(
+                          fontFamily: 'Roboto',
+                          fontSize: 14,
+                        ),
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Editar',
+                            icon: const Icon(Icons.edit_outlined),
+                            onPressed: () => _showUpsertDepartmentDialog(
+                              context: context,
+                              ref: ref,
+                              department: dept,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Eliminar',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () => _showDeleteDepartmentDialog(
+                              context: context,
+                              ref: ref,
+                              department: dept,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+Future<void> _showDeleteDepartmentDialog({
+  required BuildContext context,
+  required WidgetRef ref,
+  required Department department,
+}) async {
+  final theme = Theme.of(context);
+  final deleteDepartment = ref.read(deleteDepartmentProvider);
+
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Eliminar departamento'),
+      content: Text('¿Deseas eliminar el departamento "${department.nombre}"?'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('Cancelar'),
+        ),
+        ElevatedButton(
+          onPressed: () async {
+            Navigator.of(dialogContext).pop();
+            try {
+              await deleteDepartment(department.id);
+              ref.invalidate(departmentsProvider);
+              ref.invalidate(collaboratorDepartmentsProvider);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Departamento eliminado')),
+                );
+              }
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Error al eliminar: $e'),
+                    backgroundColor: theme.colorScheme.error,
+                  ),
+                );
+              }
+            }
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: theme.colorScheme.error,
+            foregroundColor: theme.colorScheme.onError,
+          ),
+          child: const Text('Eliminar'),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<void> _showUpsertDepartmentDialog({
+  required BuildContext context,
+  required WidgetRef ref,
+  Department? department,
+}) async {
+  final theme = Theme.of(context);
+  final isEdit = department != null;
+
+  final nombreController = TextEditingController(text: department?.nombre ?? '');
+  int? liderId = department?.liderId;
+
+  final collaboratorsAsync = await ref.read(collaboratorsListProvider.future);
+
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) {
+      return StatefulBuilder(
+        builder: (context, setState) {
+          return AlertDialog(
+            title: Text(isEdit ? 'Editar departamento' : 'Nuevo departamento'),
+            content: SizedBox(
+              width: 500,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nombreController,
+                    decoration: const InputDecoration(labelText: 'Nombre del departamento'),
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<int>(
+                    value: liderId,
+                    decoration: const InputDecoration(labelText: 'Líder del departamento'),
+                    items: [
+                      const DropdownMenuItem<int>(
+                        value: null,
+                        child: Text('Sin líder'),
+                      ),
+                      ...collaboratorsAsync.map(
+                        (e) => DropdownMenuItem<int>(
+                          value: e.key,
+                          child: Text(e.value),
+                        ),
+                      ),
+                    ],
+                    onChanged: (value) => setState(() => liderId = value),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Cancelar'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  final nombre = nombreController.text.trim();
+                  if (nombre.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('El nombre es requerido')),
+                    );
+                    return;
+                  }
+
+                  final liderNombre = liderId != null
+                      ? (collaboratorsAsync.firstWhere(
+                          (e) => e.key == liderId,
+                          orElse: () => const MapEntry(0, ''),
+                        ).value)
+                      : '';
+
+                  final model = Department(
+                    id: department?.id ?? 0,
+                    nombre: nombre,
+                    liderId: liderId,
+                    liderNombre: liderNombre,
+                  );
+
+                  try {
+                    if (isEdit) {
+                      final updateDepartment = ref.read(updateDepartmentProvider);
+                      await updateDepartment(model);
+                    } else {
+                      final createDepartment = ref.read(createDepartmentProvider);
+                      await createDepartment(model);
+                    }
+                    ref.invalidate(departmentsProvider);
+                    ref.invalidate(collaboratorDepartmentsProvider);
+                    if (dialogContext.mounted) {
+                      Navigator.of(dialogContext).pop();
+                    }
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(isEdit ? 'Departamento actualizado' : 'Departamento creado'),
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Error al guardar: $e'),
+                          backgroundColor: theme.colorScheme.error,
+                        ),
+                      );
+                    }
+                  }
+                },
+                child: Text(isEdit ? 'Guardar' : 'Crear'),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+
+  nombreController.dispose();
+}
+
+class _ProjectsTab extends ConsumerWidget {
+  const _ProjectsTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final projectsAsync = ref.watch(projectsProvider);
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Row(
+            children: [
+              Text(
+                'Proyectos',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              OutlinedButton.icon(
+                onPressed: () => ref.invalidate(projectsProvider),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Refrescar'),
+              ),
+              const SizedBox(width: 12),
+              ElevatedButton.icon(
+                onPressed: () => _showUpsertProjectDialog(
+                  context: context,
+                  ref: ref,
+                ),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Nuevo'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: projectsAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, _) => Center(
+              child: Text(
+                'Error al cargar proyectos: $error',
+                style: theme.textTheme.bodyMedium?.copyWith(color: Colors.red),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            data: (projects) {
+              if (projects.isEmpty) {
+                return Center(
+                  child: Text(
+                    'No hay proyectos',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                );
+              }
+
+              return ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                itemCount: projects.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final project = projects[index];
+                  return Card(
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: ExpansionTile(
+                      title: Text(
+                        project.nombre,
+                        style: const TextStyle(
+                          fontFamily: 'Roboto',
+                          fontWeight: FontWeight.w600,
+                          fontSize: 16,
+                        ),
+                      ),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 4),
+                          Text(
+                            'Cliente: ${project.cliente}',
+                            style: const TextStyle(
+                              fontFamily: 'Roboto',
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'PM: ${project.pmNombre.isEmpty ? "Sin asignar" : project.pmNombre}',
+                            style: const TextStyle(
+                              fontFamily: 'Roboto',
+                              fontSize: 14,
+                            ),
+                          ),
+                          if (project.integrantes.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              'Integrantes: ${project.integrantes.length}',
+                              style: const TextStyle(
+                                fontFamily: 'Roboto',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Editar',
+                            icon: const Icon(Icons.edit_outlined),
+                            onPressed: () => _showUpsertProjectDialog(
+                              context: context,
+                              ref: ref,
+                              project: project,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Eliminar',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () => _showDeleteProjectDialog(
+                              context: context,
+                              ref: ref,
+                              project: project,
+                            ),
+                          ),
+                        ],
+                      ),
+                      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Row(
+                            children: [
+                              Text(
+                                'Integrantes del proyecto',
+                                style: TextStyle(
+                                  fontFamily: 'Roboto',
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                  color: Colors.grey[700],
+                                ),
+                              ),
+                              const Spacer(),
+                              ElevatedButton.icon(
+                                onPressed: () => _showAddProjectMemberDialog(
+                                  context: context,
+                                  ref: ref,
+                                  projectId: project.id,
+                                ),
+                                icon: const Icon(Icons.person_add_rounded, size: 16),
+                                label: const Text('Agregar'),
+                                style: ElevatedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  textStyle: const TextStyle(fontSize: 13),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (project.integrantes.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 8),
+                            child: Text(
+                              'No hay integrantes asignados',
+                              style: TextStyle(
+                                fontFamily: 'Roboto',
+                                fontSize: 14,
+                                fontStyle: FontStyle.italic,
+                                color: Colors.grey,
+                              ),
+                            ),
+                          )
+                        else
+                          ...project.integrantes.map((member) {
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(
+                                    Icons.person_outline,
+                                    size: 18,
+                                    color: Colors.grey,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          member.colaboradorNombre,
+                                          style: const TextStyle(
+                                            fontFamily: 'Roboto',
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'Rol: ${member.rolEnProyecto}',
+                                          style: const TextStyle(
+                                            fontFamily: 'Roboto',
+                                            fontSize: 13,
+                                            color: Colors.grey,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.edit_outlined, size: 18),
+                                    tooltip: 'Editar',
+                                    onPressed: () => _showEditProjectMemberDialog(
+                                      context: context,
+                                      ref: ref,
+                                      member: member,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline, size: 18),
+                                    tooltip: 'Eliminar',
+                                    onPressed: () => _showDeleteProjectMemberDialog(
+                                      context: context,
+                                      ref: ref,
+                                      member: member,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }).toList(),
+                      ],
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+Future<void> _showDeleteProjectDialog({
+  required BuildContext context,
+  required WidgetRef ref,
+  required Project project,
+}) async {
+  final theme = Theme.of(context);
+  final deleteProject = ref.read(deleteProjectProvider);
+
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Eliminar proyecto'),
+      content: Text('¿Deseas eliminar el proyecto "${project.nombre}"?'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('Cancelar'),
+        ),
+        ElevatedButton(
+          onPressed: () async {
+            Navigator.of(dialogContext).pop();
+            try {
+              await deleteProject(project.id);
+              ref.invalidate(projectsProvider);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Proyecto eliminado')),
+                );
+              }
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Error al eliminar: $e'),
+                    backgroundColor: theme.colorScheme.error,
+                  ),
+                );
+              }
+            }
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: theme.colorScheme.error,
+            foregroundColor: theme.colorScheme.onError,
+          ),
+          child: const Text('Eliminar'),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<void> _showUpsertProjectDialog({
+  required BuildContext context,
+  required WidgetRef ref,
+  Project? project,
+}) async {
+  final theme = Theme.of(context);
+  final isEdit = project != null;
+
+  final nombreController = TextEditingController(text: project?.nombre ?? '');
+  final clienteController = TextEditingController(text: project?.cliente ?? '');
+  int? pmId = project?.pmId;
+
+  final collaboratorsAsync = await ref.read(collaboratorsListProvider.future);
+
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) {
+      return StatefulBuilder(
+        builder: (context, setState) {
+          return AlertDialog(
+            title: Text(isEdit ? 'Editar proyecto' : 'Nuevo proyecto'),
+            content: SizedBox(
+              width: 500,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nombreController,
+                    decoration: const InputDecoration(labelText: 'Nombre del proyecto'),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: clienteController,
+                    decoration: const InputDecoration(labelText: 'Cliente'),
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<int>(
+                    value: pmId,
+                    decoration: const InputDecoration(labelText: 'Project Manager'),
+                    items: collaboratorsAsync.map(
+                      (e) => DropdownMenuItem<int>(
+                        value: e.key,
+                        child: Text(e.value),
+                      ),
+                    ).toList(),
+                    onChanged: (value) => setState(() => pmId = value),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Cancelar'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  final nombre = nombreController.text.trim();
+                  if (nombre.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('El nombre es requerido')),
+                    );
+                    return;
+                  }
+
+                  final cliente = clienteController.text.trim();
+                  if (cliente.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('El cliente es requerido')),
+                    );
+                    return;
+                  }
+
+                  if (!isEdit && pmId == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Debes asignar un Project Manager')),
+                    );
+                    return;
+                  }
+
+                  final pmNombre = pmId != null
+                      ? (collaboratorsAsync.firstWhere(
+                          (e) => e.key == pmId,
+                          orElse: () => const MapEntry(0, ''),
+                        ).value)
+                      : '';
+
+                  final model = Project(
+                    id: project?.id ?? 0,
+                    nombre: nombre,
+                    cliente: cliente,
+                    pmId: pmId ?? 0,
+                    pmNombre: pmNombre,
+                  );
+
+                  try {
+                    if (isEdit) {
+                      final updateProject = ref.read(updateProjectProvider);
+                      await updateProject(model);
+                    } else {
+                      final createProject = ref.read(createProjectProvider);
+                      await createProject(model);
+                    }
+                    ref.invalidate(projectsProvider);
+                    if (dialogContext.mounted) {
+                      Navigator.of(dialogContext).pop();
+                    }
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(isEdit ? 'Proyecto actualizado' : 'Proyecto creado'),
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Error al guardar: $e'),
+                          backgroundColor: theme.colorScheme.error,
+                        ),
+                      );
+                    }
+                  }
+                },
+                child: Text(isEdit ? 'Guardar' : 'Crear'),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+
+  nombreController.dispose();
+  clienteController.dispose();
+}
+
+Future<void> _showAddProjectMemberDialog({
+  required BuildContext context,
+  required WidgetRef ref,
+  required int projectId,
+}) async {
+  final theme = Theme.of(context);
+  
+  int? colaboradorId;
+  final rolController = TextEditingController();
+
+  final collaboratorsAsync = await ref.read(collaboratorsListProvider.future);
+
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) {
+      return StatefulBuilder(
+        builder: (context, setState) {
+          return AlertDialog(
+            title: const Text('Agregar integrante al proyecto'),
+            content: SizedBox(
+              width: 500,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<int>(
+                    value: colaboradorId,
+                    decoration: const InputDecoration(labelText: 'Colaborador'),
+                    items: collaboratorsAsync.map(
+                      (e) => DropdownMenuItem<int>(
+                        value: e.key,
+                        child: Text(e.value),
+                      ),
+                    ).toList(),
+                    onChanged: (value) => setState(() => colaboradorId = value),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: rolController,
+                    decoration: const InputDecoration(labelText: 'Rol en el proyecto'),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Cancelar'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  if (colaboradorId == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Selecciona un colaborador')),
+                    );
+                    return;
+                  }
+
+                  final rol = rolController.text.trim();
+                  if (rol.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('El rol es requerido')),
+                    );
+                    return;
+                  }
+
+                  final colaboradorNombre = collaboratorsAsync.firstWhere(
+                    (e) => e.key == colaboradorId,
+                    orElse: () => const MapEntry(0, ''),
+                  ).value;
+
+                  final member = ProjectMember(
+                    id: 0,
+                    proyectoId: projectId,
+                    colaboradorId: colaboradorId!,
+                    colaboradorNombre: colaboradorNombre,
+                    rolEnProyecto: rol,
+                    fechaAsignacion: DateTime.now(),
+                  );
+
+                  try {
+                    final addMember = ref.read(addProjectMemberProvider);
+                    await addMember(member);
+                    ref.invalidate(projectsProvider);
+                    if (dialogContext.mounted) {
+                      Navigator.of(dialogContext).pop();
+                    }
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Integrante agregado')),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Error al agregar: $e'),
+                          backgroundColor: theme.colorScheme.error,
+                        ),
+                      );
+                    }
+                  }
+                },
+                child: const Text('Agregar'),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+
+  rolController.dispose();
+}
+
+Future<void> _showEditProjectMemberDialog({
+  required BuildContext context,
+  required WidgetRef ref,
+  required ProjectMember member,
+}) async {
+  final theme = Theme.of(context);
+  
+  final colaboradorController = TextEditingController(text: member.colaboradorNombre);
+  final rolController = TextEditingController(text: member.rolEnProyecto);
+
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: const Text('Editar integrante'),
+        content: SizedBox(
+          width: 500,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: colaboradorController,
+                enabled: false,
+                decoration: const InputDecoration(
+                  labelText: 'Colaborador',
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: rolController,
+                decoration: const InputDecoration(labelText: 'Rol en el proyecto'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final rol = rolController.text.trim();
+              if (rol.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('El rol es requerido')),
+                );
+                return;
+              }
+
+              final updatedMember = ProjectMember(
+                id: member.id,
+                proyectoId: member.proyectoId,
+                colaboradorId: member.colaboradorId,
+                colaboradorNombre: member.colaboradorNombre,
+                rolEnProyecto: rol,
+                fechaAsignacion: member.fechaAsignacion,
+              );
+
+              try {
+                final updateMember = ref.read(updateProjectMemberProvider);
+                await updateMember(updatedMember);
+                ref.invalidate(projectsProvider);
+                if (dialogContext.mounted) {
+                  Navigator.of(dialogContext).pop();
+                }
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Integrante actualizado')),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Error al actualizar: $e'),
+                      backgroundColor: theme.colorScheme.error,
+                    ),
+                  );
+                }
+              }
+            },
+            child: const Text('Guardar'),
+          ),
+        ],
+      );
+    },
+  );
+
+  colaboradorController.dispose();
+  rolController.dispose();
+}
+
+Future<void> _showDeleteProjectMemberDialog({
+  required BuildContext context,
+  required WidgetRef ref,
+  required ProjectMember member,
+}) async {
+  final theme = Theme.of(context);
+  final deleteMember = ref.read(deleteProjectMemberProvider);
+
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Eliminar integrante'),
+      content: Text('¿Deseas eliminar a ${member.colaboradorNombre} del proyecto?'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('Cancelar'),
+        ),
+        ElevatedButton(
+          onPressed: () async {
+            Navigator.of(dialogContext).pop();
+            try {
+              await deleteMember(member.id);
+              ref.invalidate(projectsProvider);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Integrante eliminado')),
+                );
+              }
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Error al eliminar: $e'),
+                    backgroundColor: theme.colorScheme.error,
+                  ),
+                );
+              }
+            }
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: theme.colorScheme.error,
+            foregroundColor: theme.colorScheme.onError,
+          ),
+          child: const Text('Eliminar'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _PlaceholderTab extends StatelessWidget {

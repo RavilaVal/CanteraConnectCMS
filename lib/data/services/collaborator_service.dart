@@ -25,6 +25,27 @@ class CollaboratorService {
     return list;
   }
 
+  Future<Map<int, String>> getCollaboratorsMap() async {
+    final response = await _supabase.from('colaboradores').select('id, nombre');
+
+    final map = <int, String>{};
+    for (final row in (response as List)) {
+      final json = row as Map<String, dynamic>;
+      final id = json['id'];
+      if (id is! int) continue;
+      final nombre = (json['nombre'] ?? '').toString();
+      map[id] = nombre;
+    }
+    return map;
+  }
+
+  Future<List<MapEntry<int, String>>> getCollaboratorsList() async {
+    final map = await getCollaboratorsMap();
+    final list = map.entries.toList();
+    list.sort((a, b) => a.value.compareTo(b.value));
+    return list;
+  }
+
   Future<List<Collaborator>> getCollaborators({String? query, int? departmentId}) async {
     try {
       final departments = await getDepartmentsMap();
