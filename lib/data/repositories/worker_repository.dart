@@ -67,8 +67,8 @@ class WorkerRepository {
         firstName: item['firstName'] as String,
         lastName: item['lastName'] as String,
         email: item['email'] as String,
-        departmentId: item['departmentId'] as int,
-        departmentName: item['departmentName'] as String,
+        departmentId: item['departmentId'] as int?,
+        departmentName: item['departmentName'] as String?,
         registrationDate: DateTime.parse(item['createdAt'] as String),
         lastAccess: item['lastAccessAt'] != null ? DateTime.parse(item['lastAccessAt'] as String) : null,
         isActive: item['status'] == "inactive" ? false : true,
@@ -264,7 +264,7 @@ class WorkerRepository {
     required String lastName,
     required String email,
     required String status,
-    required int departmentId,
+    int? departmentId,
   }) async {
     try {
       developer.log('Updating worker with ID: $id', name: 'WorkerRepository');
@@ -284,7 +284,7 @@ class WorkerRepository {
         'lastName': lastName,
         'email': email,
         'status': status,
-        'departmentId': departmentId,
+        if (departmentId != null) 'departmentId': departmentId,
       };
       
       developer.log('Sending updated worker data as JSON: ${requestBody.toString()}', name: 'WorkerRepository');

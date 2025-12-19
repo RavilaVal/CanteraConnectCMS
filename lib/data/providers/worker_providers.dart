@@ -105,7 +105,7 @@ final updateWorkerProvider = Provider<Future<Map<String, dynamic>> Function({
   required String lastName,
   required String email,
   required String status,
-  required int departmentId,
+  int? departmentId,
 })>(
   (ref) {
     final repository = ref.watch(workerRepositoryProvider);
@@ -116,7 +116,7 @@ final updateWorkerProvider = Provider<Future<Map<String, dynamic>> Function({
       required String lastName,
       required String email,
       required String status,
-      required int departmentId,
+      int? departmentId,
     }) async {
       return repository.updateWorker(
         id: id,

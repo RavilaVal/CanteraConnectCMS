@@ -4,8 +4,8 @@ class Worker {
   final String firstName;
   final String lastName;
   final String email;
-  final int departmentId;
-  final String departmentName;
+  final int? departmentId;
+  final String? departmentName;
   final DateTime registrationDate;
   final DateTime? lastAccess;
   final bool isActive;
@@ -15,8 +15,8 @@ class Worker {
     required this.firstName,
     required this.lastName,
     required this.email,
-    required this.departmentId,
-    required this.departmentName,
+    this.departmentId,
+    this.departmentName,
     required this.registrationDate,
     this.lastAccess,
     required this.isActive,

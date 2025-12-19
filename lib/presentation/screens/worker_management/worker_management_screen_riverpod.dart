@@ -415,7 +415,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
                 DataCell(Text(worker.id.toString())),
                 DataCell(Text(worker.fullName)),
                 DataCell(Text(worker.email)),
-                DataCell(Text(worker.departmentName)),
+                DataCell(Text(worker.departmentName ?? 'Sin departamento')),
                 DataCell(Text(DateFormat('dd/MM/yyyy').format(worker.registrationDate))),
                 DataCell(worker.lastAccess != null
                     ? Text(DateFormat('dd/MM/yyyy').format(worker.lastAccess!))
@@ -978,8 +978,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
               // Validar campos
               if (_editFirstNameController.text.isEmpty ||
                   _editLastNameController.text.isEmpty ||
-                  _editEmailController.text.isEmpty ||
-                  _editSelectedDepartmentId == null) {
+                  _editEmailController.text.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Por favor complete todos los campos')),
                 );
@@ -1015,7 +1014,7 @@ class _WorkerManagementScreenState extends ConsumerState<WorkerManagementScreen>
     final firstName = _editFirstNameController.text;
     final lastName = _editLastNameController.text;
     final email = _editEmailController.text;
-    final departmentId = _editSelectedDepartmentId!;
+    final departmentId = _editSelectedDepartmentId;
     
     // Mostrar indicador de carga
     _showLoadingDialog(context, isLoading: isLoading);
