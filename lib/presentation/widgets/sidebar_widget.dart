@@ -60,7 +60,7 @@ class SidebarWidget extends StatelessWidget {
                 ),
                 _buildNavItem(
                   context, 
-                  'Gestión de Trabajadores', 
+                  'Gestión de Cuentas', 
                   Icons.people_alt_rounded,
                   route: '/worker-management',
                 ),
