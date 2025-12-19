@@ -10,6 +10,7 @@ class VacationRequest {
   final bool? aprobacionRh;
   final bool? aprobacionLider;
   final bool? aprobacionPm;
+  final String? motivoRechazo;
 
   const VacationRequest({
     required this.id,
@@ -23,6 +24,7 @@ class VacationRequest {
     this.aprobacionRh,
     this.aprobacionLider,
     this.aprobacionPm,
+    this.motivoRechazo,
   });
 
   factory VacationRequest.fromJson(Map<String, dynamic> json) {
@@ -38,6 +40,7 @@ class VacationRequest {
       aprobacionRh: json['aprobacion_rh'],
       aprobacionLider: json['aprobacion_lider'],
       aprobacionPm: json['aprobacion_pm'],
+      motivoRechazo: json['motivo_rechazo']?.toString(),
     );
   }
 
@@ -54,6 +57,7 @@ class VacationRequest {
       'aprobacion_rh': aprobacionRh,
       'aprobacion_lider': aprobacionLider,
       'aprobacion_pm': aprobacionPm,
+      'motivo_rechazo': motivoRechazo,
     };
   }
 
@@ -69,6 +73,7 @@ class VacationRequest {
     bool? aprobacionRh,
     bool? aprobacionLider,
     bool? aprobacionPm,
+    String? motivoRechazo,
   }) {
     return VacationRequest(
       id: id ?? this.id,
@@ -82,6 +87,7 @@ class VacationRequest {
       aprobacionRh: aprobacionRh ?? this.aprobacionRh,
       aprobacionLider: aprobacionLider ?? this.aprobacionLider,
       aprobacionPm: aprobacionPm ?? this.aprobacionPm,
+      motivoRechazo: motivoRechazo ?? this.motivoRechazo,
     );
   }
 }
