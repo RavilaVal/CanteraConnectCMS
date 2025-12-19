@@ -106,4 +106,22 @@ class CollaboratorService {
       throw Exception('Error al eliminar colaborador: $e');
     }
   }
+
+  Future<int?> getRemainingVacationDays(String email) async {
+    try {
+      final response = await _supabase
+          .from('colaboradores')
+          .select('dias_vacaciones_restantes')
+          .eq('correo', email)
+          .maybeSingle();
+
+      if (response == null) {
+        return null;
+      }
+
+      return response['dias_vacaciones_restantes'] as int?;
+    } catch (e) {
+      throw Exception('Error al obtener días de vacaciones restantes: $e');
+    }
+  }
 }

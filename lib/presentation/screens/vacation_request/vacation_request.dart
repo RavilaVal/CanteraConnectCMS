@@ -5,6 +5,7 @@ import '../../providers/vacation_request_provider.dart';
 import '../../../domain/entities/vacation_request.dart';
 import '../../widgets/sidebar_widget.dart';
 import 'rejected_vacation_card.dart';
+import '../../../data/services/collaborator_service.dart';
 
 class VacationRequestScreen extends ConsumerStatefulWidget {
   const VacationRequestScreen({super.key});
@@ -993,290 +994,11 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
   void _showRequestDetailDialog(BuildContext context, VacationRequest request) {
     showDialog(
       context: context,
-      builder: (dialogContext) => Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Container(
-          width: 600,
-          constraints: const BoxConstraints(maxHeight: 700),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).primaryColor.withOpacity(0.1),
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(16),
-                    topRight: Radius.circular(16),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).primaryColor.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        Icons.person_rounded,
-                        color: Theme.of(context).primaryColor,
-                        size: 28,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            request.nombre,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            request.correo,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.grey[700],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                    ),
-                  ],
-                ),
-              ),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Información de la Solicitud',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.grey[800],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.grey[50],
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Column(
-                          children: [
-                            _buildDetailRow(
-                              Icons.business_rounded,
-                              'Departamento',
-                              request.departamento,
-                            ),
-                            const SizedBox(height: 12),
-                            _buildDetailRow(
-                              Icons.calendar_today_rounded,
-                              'Fecha de solicitud',
-                              request.fecha,
-                            ),
-                            const SizedBox(height: 12),
-                            _buildDetailRow(
-                              Icons.access_time_rounded,
-                              'Cantidad de días',
-                              '${request.cantidadDias} días',
-                            ),
-                            const SizedBox(height: 12),
-                            _buildDetailRow(
-                              Icons.date_range_rounded,
-                              'Fechas solicitadas',
-                              request.fechas,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Estado de Aprobaciones',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.grey[800],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.blue[50],
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: Colors.blue.withOpacity(0.3),
-                            width: 1,
-                          ),
-                        ),
-                        child: Column(
-                          children: [
-                            _buildApprovalRow('Recursos Humanos', request.aprobacionRh),
-                            const SizedBox(height: 10),
-                            _buildApprovalRow('Líder', request.aprobacionLider),
-                            const SizedBox(height: 10),
-                            _buildApprovalRow(
-                              request.departamento == 'Administración de proyectos'
-                                  ? 'Gerente de Operaciones'
-                                  : 'Project Manager',
-                              request.aprobacionPm,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const Divider(height: 1),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          Navigator.of(dialogContext).pop();
-                          _showRejectDialog(
-                            context,
-                            request.nombre,
-                            (String motivo) async {
-                              try {
-                                await ref
-                                    .read(vacationRequestsNotifierProvider.notifier)
-                                    .rejectRequest(request.id, motivoRechazo: motivo);
-                                if (context.mounted) {
-                                  _showSuccessSnackBar(
-                                    context,
-                                    'Solicitud rechazada exitosamente',
-                                  );
-                                }
-                              } catch (e) {
-                                if (context.mounted) {
-                                  _showErrorSnackBar(
-                                    context,
-                                    'Error al rechazar la solicitud',
-                                  );
-                                }
-                              }
-                            },
-                          );
-                        },
-                        icon: const Icon(Icons.close_rounded),
-                        label: const Text('Rechazar'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.red,
-                          side: const BorderSide(color: Colors.red),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.of(dialogContext).pop();
-                          _showConfirmationDialog(
-                            context,
-                            'Aceptar Solicitud',
-                            '¿Estás seguro de que deseas aceptar la solicitud de vacaciones de ${request.nombre}?',
-                            () async {
-                              try {
-                                await ref
-                                    .read(vacationRequestsNotifierProvider.notifier)
-                                    .acceptRequest(request.id, motivoRechazo: '');
-                                if (context.mounted) {
-                                  _showSuccessSnackBar(
-                                    context,
-                                    'Solicitud aceptada exitosamente',
-                                  );
-                                }
-                              } catch (e) {
-                                if (context.mounted) {
-                                  _showErrorSnackBar(
-                                    context,
-                                    'Error al aceptar la solicitud',
-                                  );
-                                }
-                              }
-                            },
-                          );
-                        },
-                        icon: const Icon(Icons.check_rounded),
-                        label: const Text('Aceptar'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+      builder: (dialogContext) => _VacationRequestDetailDialog(
+        request: request,
+        parentContext: context,
+        parentRef: ref,
       ),
-    );
-  }
-
-  Widget _buildDetailRow(IconData icon, String label, String value) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(
-          icon,
-          size: 18,
-          color: Colors.grey[600],
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.grey[600],
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 
@@ -1515,57 +1237,421 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
       },
     );
   }
+}
 
-  Future<void> _showConfirmationDialog(
-    BuildContext context,
-    String title,
-    String message,
-    VoidCallback onConfirm,
-  ) async {
-    return showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: Text(
-            title,
-            style: const TextStyle(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          content: Text(message),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-              child: const Text('Cancelar'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-                onConfirm();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).primaryColor,
-                foregroundColor: Colors.white,
+// Widget separado para el diálogo de detalles con estado
+class _VacationRequestDetailDialog extends ConsumerStatefulWidget {
+  final VacationRequest request;
+  final BuildContext parentContext;
+  final WidgetRef parentRef;
+
+  const _VacationRequestDetailDialog({
+    required this.request,
+    required this.parentContext,
+    required this.parentRef,
+  });
+
+  @override
+  ConsumerState<_VacationRequestDetailDialog> createState() => _VacationRequestDetailDialogState();
+}
+
+class _VacationRequestDetailDialogState extends ConsumerState<_VacationRequestDetailDialog> {
+  final CollaboratorService _collaboratorService = CollaboratorService();
+  int? _remainingVacationDays;
+  bool _isLoadingDays = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchRemainingVacationDays();
+  }
+
+  Future<void> _fetchRemainingVacationDays() async {
+    try {
+      final days = await _collaboratorService.getRemainingVacationDays(widget.request.correo);
+      if (mounted) {
+        setState(() {
+          _remainingVacationDays = days;
+          _isLoadingDays = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoadingDays = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Container(
+        width: 600,
+        constraints: const BoxConstraints(maxHeight: 700),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Theme.of(context).primaryColor.withOpacity(0.1),
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(16),
+                  topRight: Radius.circular(16),
+                ),
               ),
-              child: const Text('Confirmar'),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).primaryColor.withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.person_rounded,
+                      color: Theme.of(context).primaryColor,
+                      size: 28,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.request.nombre,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          widget.request.correo,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Colors.grey[700],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Información de la Solicitud',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.grey[800],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.grey[50],
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Column(
+                        children: [
+                          _buildDetailRow(
+                            Icons.business_rounded,
+                            'Departamento',
+                            widget.request.departamento,
+                          ),
+                          const SizedBox(height: 12),
+                          _buildDetailRow(
+                            Icons.calendar_today_rounded,
+                            'Fecha de solicitud',
+                            widget.request.fecha,
+                          ),
+                          const SizedBox(height: 12),
+                          _buildDetailRow(
+                            Icons.date_range_rounded,
+                            'Fechas solicitadas',
+                            widget.request.fechas,
+                          ),
+                          const SizedBox(height: 12),
+                          _buildDetailRow(
+                            Icons.access_time_rounded,
+                            'Cantidad de días solicitados',
+                            '${widget.request.cantidadDias} días',
+                          ),
+                          const SizedBox(height: 12),
+                          _buildDetailRow(
+                            Icons.beach_access_rounded,
+                            'Días de vacaciones restantes',
+                            _isLoadingDays 
+                                ? 'Cargando...' 
+                                : _remainingVacationDays != null 
+                                    ? '$_remainingVacationDays días' 
+                                    : 'No disponible',
+                          ),
+                          const SizedBox(height: 12),
+                          _buildDetailRow(
+                            Icons.calculate_rounded,
+                            'Días restantes si se acepta solicitud',
+                            _isLoadingDays 
+                                ? 'Cargando...' 
+                                : _remainingVacationDays != null 
+                                    ? '${_remainingVacationDays! - widget.request.cantidadDias} días' 
+                                    : 'No disponible',
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Estado de Aprobaciones',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.grey[800],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.blue[50],
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: Colors.blue.withOpacity(0.3),
+                          width: 1,
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          _buildApprovalRow('Recursos Humanos', widget.request.aprobacionRh),
+                          const SizedBox(height: 10),
+                          _buildApprovalRow('Líder', widget.request.aprobacionLider),
+                          const SizedBox(height: 10),
+                          _buildApprovalRow(
+                            widget.request.departamento == 'Administración de proyectos'
+                                ? 'Gerente de Operaciones'
+                                : 'Project Manager',
+                            widget.request.aprobacionPm,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        _showRejectDialog(
+                          widget.parentContext,
+                          widget.request.nombre,
+                          (String motivo) async {
+                            try {
+                              await widget.parentRef
+                                  .read(vacationRequestsNotifierProvider.notifier)
+                                  .rejectRequest(widget.request.id, motivoRechazo: motivo);
+                              if (widget.parentContext.mounted) {
+                                _showSuccessSnackBar(
+                                  widget.parentContext,
+                                  'Solicitud rechazada exitosamente',
+                                );
+                              }
+                            } catch (e) {
+                              if (widget.parentContext.mounted) {
+                                _showErrorSnackBar(
+                                  widget.parentContext,
+                                  'Error al rechazar la solicitud',
+                                );
+                              }
+                            }
+                          },
+                        );
+                      },
+                      icon: const Icon(Icons.close_rounded),
+                      label: const Text('Rechazar'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.red,
+                        side: const BorderSide(color: Colors.red),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        _showConfirmationDialog(
+                          widget.parentContext,
+                          'Aceptar Solicitud',
+                          '¿Estás seguro de que deseas aceptar la solicitud de vacaciones de ${widget.request.nombre}?',
+                          () async {
+                            try {
+                              await widget.parentRef
+                                  .read(vacationRequestsNotifierProvider.notifier)
+                                  .acceptRequest(widget.request.id, motivoRechazo: '');
+                              if (widget.parentContext.mounted) {
+                                _showSuccessSnackBar(
+                                  widget.parentContext,
+                                  'Solicitud aceptada exitosamente',
+                                );
+                              }
+                            } catch (e) {
+                              if (widget.parentContext.mounted) {
+                                _showErrorSnackBar(
+                                  widget.parentContext,
+                                  'Error al aceptar la solicitud',
+                                );
+                              }
+                            }
+                          },
+                        );
+                      },
+                      icon: const Icon(Icons.check_rounded),
+                      label: const Text('Aceptar'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.green,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
-        );
-      },
+        ),
+      ),
     );
   }
 
-  Future<void> _showRejectDialog(
+  Widget _buildDetailRow(IconData icon, String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          icon,
+          size: 18,
+          color: Colors.grey[600],
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.grey[600],
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildApprovalRow(String label, bool? approvalStatus) {
+    final String statusText;
+    final Color statusColor;
+    final IconData statusIcon;
+    
+    if (approvalStatus == null) {
+      statusText = 'Pendiente';
+      statusColor = Colors.amber[700]!;
+      statusIcon = Icons.pending_rounded;
+    } else if (approvalStatus) {
+      statusText = 'Aprobado';
+      statusColor = Colors.green[600]!;
+      statusIcon = Icons.check_circle_rounded;
+    } else {
+      statusText = 'Rechazado';
+      statusColor = Colors.red[600]!;
+      statusIcon = Icons.cancel_rounded;
+    }
+    
+    return Row(
+      children: [
+        Icon(
+          statusIcon,
+          size: 18,
+          color: statusColor,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: statusColor.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            statusText,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: statusColor,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showRejectDialog(
     BuildContext context,
     String nombreSolicitante,
     Function(String) onConfirm,
-  ) async {
+  ) {
     final TextEditingController motivoController = TextEditingController();
     final ValueNotifier<bool> isButtonEnabled = ValueNotifier<bool>(false);
 
@@ -1573,7 +1659,7 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
       isButtonEnabled.value = motivoController.text.trim().isNotEmpty;
     });
 
-    return showDialog<void>(
+    showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext dialogContext) {
@@ -1657,6 +1743,51 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
     );
   }
 
+  void _showConfirmationDialog(
+    BuildContext context,
+    String title,
+    String message,
+    VoidCallback onConfirm,
+  ) {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Text(
+            title,
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          content: Text(message),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                onConfirm();
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).primaryColor,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Confirmar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   void _showSuccessSnackBar(BuildContext context, String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -1698,61 +1829,6 @@ class _VacationRequestScreenState extends ConsumerState<VacationRequestScreen> w
           borderRadius: BorderRadius.circular(8),
         ),
       ),
-    );
-  }
-
-  Widget _buildApprovalRow(String label, bool? approvalStatus) {
-    final String statusText;
-    final Color statusColor;
-    final IconData statusIcon;
-    
-    if (approvalStatus == null) {
-      statusText = 'Pendiente';
-      statusColor = Colors.amber[700]!;
-      statusIcon = Icons.pending_rounded;
-    } else if (approvalStatus) {
-      statusText = 'Aprobado';
-      statusColor = Colors.green[600]!;
-      statusIcon = Icons.check_circle_rounded;
-    } else {
-      statusText = 'Rechazado';
-      statusColor = Colors.red[600]!;
-      statusIcon = Icons.cancel_rounded;
-    }
-    
-    return Row(
-      children: [
-        Icon(
-          statusIcon,
-          size: 18,
-          color: statusColor,
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: statusColor.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            statusText,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: statusColor,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
