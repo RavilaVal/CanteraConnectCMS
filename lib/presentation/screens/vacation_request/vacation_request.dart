@@ -2110,97 +2110,98 @@ class _VacationRequestDetailDialogState extends ConsumerState<_VacationRequestDe
               ),
             ),
             const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        _showRejectDialog(
-                          widget.parentContext,
-                          widget.request.nombre,
-                          (String motivo) async {
-                            try {
-                              await widget.parentRef
-                                  .read(vacationRequestsNotifierProvider.notifier)
-                                  .rejectRequest(widget.request.id, motivoRechazo: motivo);
-                              if (widget.parentContext.mounted) {
-                                _showSuccessSnackBar(
-                                  widget.parentContext,
-                                  'Solicitud rechazada exitosamente',
-                                );
+            if (widget.request.aprobacionRh == null)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          _showRejectDialog(
+                            widget.parentContext,
+                            widget.request.nombre,
+                            (String motivo) async {
+                              try {
+                                await widget.parentRef
+                                    .read(vacationRequestsNotifierProvider.notifier)
+                                    .rejectRequest(widget.request.id, motivoRechazo: motivo);
+                                if (widget.parentContext.mounted) {
+                                  _showSuccessSnackBar(
+                                    widget.parentContext,
+                                    'Solicitud rechazada exitosamente',
+                                  );
+                                }
+                              } catch (e) {
+                                if (widget.parentContext.mounted) {
+                                  _showErrorSnackBar(
+                                    widget.parentContext,
+                                    'Error al rechazar la solicitud',
+                                  );
+                                }
                               }
-                            } catch (e) {
-                              if (widget.parentContext.mounted) {
-                                _showErrorSnackBar(
-                                  widget.parentContext,
-                                  'Error al rechazar la solicitud',
-                                );
-                              }
-                            }
-                          },
-                        );
-                      },
-                      icon: const Icon(Icons.close_rounded),
-                      label: const Text('Rechazar'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red,
-                        side: const BorderSide(color: Colors.red),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+                            },
+                          );
+                        },
+                        icon: const Icon(Icons.close_rounded),
+                        label: const Text('Rechazar'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.red,
+                          side: const BorderSide(color: Colors.red),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        _showConfirmationDialog(
-                          widget.parentContext,
-                          'Aceptar Solicitud',
-                          '¿Estás seguro de que deseas aceptar la solicitud de vacaciones de ${widget.request.nombre}?',
-                          () async {
-                            try {
-                              await widget.parentRef
-                                  .read(vacationRequestsNotifierProvider.notifier)
-                                  .acceptRequest(widget.request.id, motivoRechazo: '');
-                              if (widget.parentContext.mounted) {
-                                _showSuccessSnackBar(
-                                  widget.parentContext,
-                                  'Solicitud aceptada exitosamente',
-                                );
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          _showConfirmationDialog(
+                            widget.parentContext,
+                            'Aceptar Solicitud',
+                            '¿Estás seguro de que deseas aceptar la solicitud de vacaciones de ${widget.request.nombre}?',
+                            () async {
+                              try {
+                                await widget.parentRef
+                                    .read(vacationRequestsNotifierProvider.notifier)
+                                    .acceptRequest(widget.request.id, motivoRechazo: '');
+                                if (widget.parentContext.mounted) {
+                                  _showSuccessSnackBar(
+                                    widget.parentContext,
+                                    'Solicitud aceptada exitosamente',
+                                  );
+                                }
+                              } catch (e) {
+                                if (widget.parentContext.mounted) {
+                                  _showErrorSnackBar(
+                                    widget.parentContext,
+                                    'Error al aceptar la solicitud',
+                                  );
+                                }
                               }
-                            } catch (e) {
-                              if (widget.parentContext.mounted) {
-                                _showErrorSnackBar(
-                                  widget.parentContext,
-                                  'Error al aceptar la solicitud',
-                                );
-                              }
-                            }
-                          },
-                        );
-                      },
-                      icon: const Icon(Icons.check_rounded),
-                      label: const Text('Aceptar'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+                            },
+                          );
+                        },
+                        icon: const Icon(Icons.check_rounded),
+                        label: const Text('Aceptar'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),
