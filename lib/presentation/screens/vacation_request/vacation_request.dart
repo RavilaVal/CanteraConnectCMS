@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../../providers/vacation_request_provider.dart';
 import '../../../domain/entities/vacation_request.dart';
+import '../../../domain/entities/pm_approval.dart';
 import '../../widgets/sidebar_widget.dart';
 import 'rejected_vacation_card.dart';
 import '../../../data/services/collaborator_service.dart';
+import '../../../data/repositories/pm_approval_repository.dart';
 
 class VacationRequestScreen extends ConsumerStatefulWidget {
   const VacationRequestScreen({super.key});
@@ -2805,12 +2807,49 @@ class _AcceptedVacationRequestDetailDialog extends StatelessWidget {
   }
 }
 
-class _RejectedVacationRequestDetailDialog extends StatelessWidget {
+class _RejectedVacationRequestDetailDialog extends StatefulWidget {
   final VacationRequest request;
 
   const _RejectedVacationRequestDetailDialog({
     required this.request,
   });
+
+  @override
+  State<_RejectedVacationRequestDetailDialog> createState() => _RejectedVacationRequestDetailDialogState();
+}
+
+class _RejectedVacationRequestDetailDialogState extends State<_RejectedVacationRequestDetailDialog> {
+  List<PmApproval> _pmApprovals = [];
+  bool _isLoadingPmApprovals = true;
+  final PmApprovalRepository _pmApprovalRepository = PmApprovalRepository();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPmApprovals();
+  }
+
+  Future<void> _loadPmApprovals() async {
+    try {
+      print('🚀 Iniciando carga de aprobaciones PM para solicitud ID: ${widget.request.id}');
+      final approvals = await _pmApprovalRepository.getPmApprovalsByRequestId(widget.request.id);
+      print('✅ Aprobaciones cargadas: ${approvals.length}');
+      if (mounted) {
+        setState(() {
+          _pmApprovals = approvals;
+          _isLoadingPmApprovals = false;
+        });
+        print('🎨 UI actualizada con ${_pmApprovals.length} aprobaciones');
+      }
+    } catch (e) {
+      print('❌ Error al cargar aprobaciones PM: $e');
+      if (mounted) {
+        setState(() {
+          _isLoadingPmApprovals = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2853,7 +2892,7 @@ class _RejectedVacationRequestDetailDialog extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          request.nombre,
+                          widget.request.nombre,
                           style: const TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
@@ -2861,7 +2900,7 @@ class _RejectedVacationRequestDetailDialog extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          request.correo,
+                          widget.request.correo,
                           style: TextStyle(
                             fontSize: 14,
                             color: Colors.grey[700],
@@ -2933,33 +2972,34 @@ class _RejectedVacationRequestDetailDialog extends StatelessWidget {
                           _buildDetailRow(
                             Icons.business_rounded,
                             'Departamento',
-                            request.departamento,
+                            widget.request.departamento,
                           ),
                           const SizedBox(height: 12),
                           _buildDetailRow(
                             Icons.calendar_today_rounded,
                             'Fecha de solicitud',
-                            request.fecha,
+                            widget.request.fecha,
                           ),
                           const SizedBox(height: 12),
                           _buildDetailRow(
                             Icons.date_range_rounded,
                             'Fechas solicitadas',
-                            request.fechas,
+                            widget.request.fechas,
                           ),
                           const SizedBox(height: 12),
                           _buildDetailRow(
                             Icons.access_time_rounded,
                             'Cantidad de días solicitados',
-                            '${request.cantidadDias} días',
+                            '${widget.request.cantidadDias} días',
                           ),
                         ],
                       ),
                     ),
-                    if (request.motivoRechazo != null && request.motivoRechazo!.isNotEmpty) ...[
+                    if ((widget.request.motivoRechazoRh != null && widget.request.motivoRechazoRh!.isNotEmpty) ||
+                        (widget.request.motivoRechazoLider != null && widget.request.motivoRechazoLider!.isNotEmpty)) ...[
                       const SizedBox(height: 20),
                       Text(
-                        'Motivo del Rechazo',
+                        'Motivos de Rechazo',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
@@ -2967,39 +3007,100 @@ class _RejectedVacationRequestDetailDialog extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.red[50],
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: Colors.red.withOpacity(0.3),
-                            width: 1,
-                          ),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              Icons.info_outline_rounded,
-                              color: Colors.red[700],
-                              size: 20,
+                      if (widget.request.motivoRechazoRh != null && widget.request.motivoRechazoRh!.isNotEmpty) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.red[50],
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: Colors.red.withOpacity(0.3),
+                              width: 1,
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                request.motivoRechazo!,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.business_center_rounded,
+                                    color: Colors.red[700],
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Recursos Humanos',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.red[900],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                widget.request.motivoRechazoRh!,
                                 style: TextStyle(
                                   fontSize: 14,
                                   color: Colors.red[900],
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
+                        if (widget.request.motivoRechazoLider != null && widget.request.motivoRechazoLider!.isNotEmpty)
+                          const SizedBox(height: 12),
+                      ],
+                      if (widget.request.motivoRechazoLider != null && widget.request.motivoRechazoLider!.isNotEmpty) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.red[50],
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: Colors.red.withOpacity(0.3),
+                              width: 1,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.person_outline_rounded,
+                                    color: Colors.red[700],
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Líder',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.red[900],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                widget.request.motivoRechazoLider!,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.red[900],
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                     const SizedBox(height: 20),
                     Text(
@@ -3023,19 +3124,152 @@ class _RejectedVacationRequestDetailDialog extends StatelessWidget {
                       ),
                       child: Column(
                         children: [
-                          _buildApprovalRow('Recursos Humanos', request.aprobacionRh),
+                          _buildApprovalRow('Recursos Humanos', widget.request.aprobacionRh),
                           const SizedBox(height: 10),
-                          _buildApprovalRow('Líder', request.aprobacionLider),
+                          _buildApprovalRow('Líder', widget.request.aprobacionLider),
                           const SizedBox(height: 10),
                           _buildApprovalRow(
-                            request.departamento == 'Administración de proyectos'
+                            widget.request.departamento == 'Administración de proyectos'
                                 ? 'Gerente de Operaciones'
                                 : 'Project Manager',
-                            request.aprobacionPm,
+                            widget.request.aprobacionPm,
                           ),
                         ],
                       ),
                     ),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Aprobaciones de Project Managers',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.grey[800],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    if (_isLoadingPmApprovals)
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(16.0),
+                          child: CircularProgressIndicator(),
+                        ),
+                      )
+                    else if (_pmApprovals.isEmpty)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.grey[100],
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: Colors.grey.withOpacity(0.3),
+                            width: 1,
+                          ),
+                        ),
+                        child: Text(
+                          'No hay aprobaciones de Project Managers registradas para esta solicitud.',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Colors.grey[600],
+                            fontStyle: FontStyle.italic,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      )
+                    else
+                      ..._pmApprovals.map((pmApproval) {
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: pmApproval.aprobada ? Colors.green[50] : Colors.red[50],
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: pmApproval.aprobada 
+                                      ? Colors.green.withOpacity(0.3) 
+                                      : Colors.red.withOpacity(0.3),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        pmApproval.aprobada 
+                                            ? Icons.check_circle_rounded 
+                                            : Icons.cancel_rounded,
+                                        color: pmApproval.aprobada 
+                                            ? Colors.green[700] 
+                                            : Colors.red[700],
+                                        size: 18,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          pmApproval.pmNombre,
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w700,
+                                            color: pmApproval.aprobada 
+                                                ? Colors.green[900] 
+                                                : Colors.red[900],
+                                          ),
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: pmApproval.aprobada 
+                                              ? Colors.green.withOpacity(0.2) 
+                                              : Colors.red.withOpacity(0.2),
+                                          borderRadius: BorderRadius.circular(12),
+                                        ),
+                                        child: Text(
+                                          pmApproval.aprobada ? 'Aprobado' : 'Rechazado',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: pmApproval.aprobada 
+                                                ? Colors.green[900] 
+                                                : Colors.red[900],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  if (!pmApproval.aprobada && 
+                                      pmApproval.motivoRechazo != null && 
+                                      pmApproval.motivoRechazo!.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    const Divider(height: 1),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'Motivo de rechazo:',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.grey[700],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      pmApproval.motivoRechazo!,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: Colors.red[900],
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          );
+                        }).toList(),
                   ],
                 ),
               ),
